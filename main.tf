@@ -40,4 +40,7 @@ module "cloudrun_backend" {
   db_name                           = module.database.db_name
   db_user                           = module.database.db_user
   db_password                       = var.db_password
+  redis_host                        = var.redis_host
+  redis_port                        = var.redis_port
+  redis_password                    = var.redis_password
 }

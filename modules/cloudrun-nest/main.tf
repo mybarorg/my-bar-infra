@@ -45,6 +45,26 @@ resource "google_cloud_run_service" "backend" {
           name  = "DATABASE_TYPE"
           value = "postgres"
         }
+        env {
+          name = "REDIS_HOST"
+          value = var.redis_host
+        }
+        env {
+          name = "REDIS_PORT"
+          value = var.redis_port
+        }
+        env {
+          name = "REDIS_PASSWORD"
+          value = var.redis_password
+        }
+        env {
+          name = "REDIS_TLS_ENABLED"
+          value = "true"
+        }
+        env {
+          name = "ADMIN_JS_SKIP_BUNDLE"
+          value = "true"
+        }
         # Add other necessary env vars here, e.g. NODE_ENV
         env {
           name  = "NODE_ENV"

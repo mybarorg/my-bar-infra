@@ -14,8 +14,24 @@ variable "image_name" {
 }
 
 variable "backend_image_name" {
-  description = "The name of the Backend Docker image"
+  description = "Docker image for NesJS backend"
   type        = string
+}
+
+variable "redis_host" {
+  description = "Redis host"
+  type        = string
+}
+
+variable "redis_port" {
+  description = "Redis port"
+  type        = string
+}
+
+variable "redis_password" {
+  description = "Redis password"
+  type        = string
+  sensitive   = true
 }
 
 variable "db_name" {
