@@ -20,3 +20,24 @@ module "cloudrun_react" {
   region     = var.region
   image_name = var.image_name
 }
+
+module "database" {
+  source        = "./modules/cloudsql-pg"
+  project_id    = var.project_id
+  region        = var.region
+  instance_name = "my-bar-db-instance-dev"
+  db_name       = var.db_name
+  db_user       = var.db_user
+  db_password   = var.db_password
+}
+
+module "cloudrun_backend" {
+  source                            = "./modules/cloudrun-nest"
+  project_id                        = var.project_id
+  region                            = var.region
+  image_name                        = var.backend_image_name
+  cloudsql_instance_connection_name = module.database.instance_connection_name
+  db_name                           = module.database.db_name
+  db_user                           = module.database.db_user
+  db_password                       = var.db_password
+}
