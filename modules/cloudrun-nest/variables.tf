@@ -89,3 +89,7 @@ variable "admin_cookie_password" {
   type      = string
   sensitive = true
 }
+
+variable "storage_bucket_name" {
+  type = string
+}

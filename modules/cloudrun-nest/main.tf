@@ -105,6 +105,10 @@ resource "google_cloud_run_service" "backend" {
           name  = "ADMIN_COOKIE_PASSWORD"
           value = var.admin_cookie_password
         }
+        env {
+          name  = "STORAGE_BUCKET_NAME"
+          value = var.storage_bucket_name
+        }
         # Add other necessary env vars here, e.g. NODE_ENV
         env {
           name  = "NODE_ENV"
@@ -118,6 +122,16 @@ resource "google_cloud_run_service" "backend" {
     percent         = 100
     latest_revision = true
   }
+}
+
+data "google_project" "project" {
+  project_id = var.project_id
+}
+
+resource "google_storage_bucket_iam_member" "backend_access" {
+  bucket = var.storage_bucket_name
+  role   = "roles/storage.objectAdmin"
+  member = "serviceAccount:${data.google_project.project.number}-compute@developer.gserviceaccount.com"
 }
 
 # Allow public access

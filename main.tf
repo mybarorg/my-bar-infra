@@ -53,4 +53,20 @@ module "cloudrun_backend" {
   auth_confirm_email_token_expires_in = var.auth_confirm_email_token_expires_in
   admin_session_secret              = var.admin_session_secret
   admin_cookie_password             = var.admin_cookie_password
+  storage_bucket_name               = google_storage_bucket.attachments.name
+}
+
+resource "google_storage_bucket" "attachments" {
+  name          = "${var.project_id}-attachments"
+  location      = var.region
+  force_destroy = false
+
+  uniform_bucket_level_access = true
+
+  cors {
+    origin          = ["*"]
+    method          = ["GET", "HEAD", "PUT", "POST", "DELETE"]
+    response_header = ["*"]
+    max_age_seconds = 3600
+  }
 }
