@@ -97,6 +97,14 @@ resource "google_cloud_run_service" "backend" {
           name = "AUTH_CONFIRM_EMAIL_TOKEN_EXPIRES_IN"
           value = var.auth_confirm_email_token_expires_in
         }
+        env {
+          name = "ADMIN_SESSION_SECRET"
+          value = var.admin_session_secret
+        }
+        env {
+          name  = "ADMIN_COOKIE_PASSWORD"
+          value = var.admin_cookie_password
+        }
         # Add other necessary env vars here, e.g. NODE_ENV
         env {
           name  = "NODE_ENV"

@@ -94,3 +94,15 @@ variable "auth_confirm_email_token_expires_in" {
   description = "Confirm Email Token Expiration"
   type        = string
 }
+
+variable "admin_session_secret" {
+  description = "Admin Session Secret"
+  type        = string
+  sensitive   = true
+}
+
+variable "admin_cookie_password" {
+  description = "Admin Cookie Password"
+  type        = string
+  sensitive   = true
+}

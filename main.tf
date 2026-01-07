@@ -51,4 +51,6 @@ module "cloudrun_backend" {
   auth_forgot_token_expires_in      = var.auth_forgot_token_expires_in
   auth_confirm_email_secret         = var.auth_confirm_email_secret
   auth_confirm_email_token_expires_in = var.auth_confirm_email_token_expires_in
+  admin_session_secret              = var.admin_session_secret
+  admin_cookie_password             = var.admin_cookie_password
 }

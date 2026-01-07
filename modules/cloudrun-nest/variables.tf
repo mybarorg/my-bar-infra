@@ -75,6 +75,17 @@ variable "auth_confirm_email_secret" {
   sensitive = true
 }
 
+
 variable "auth_confirm_email_token_expires_in" {
   type = string
+}
+
+variable "admin_session_secret" {
+  type      = string
+  sensitive = true
+}
+
+variable "admin_cookie_password" {
+  type      = string
+  sensitive = true
 }
