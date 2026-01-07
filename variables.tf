@@ -106,18 +106,3 @@ variable "admin_cookie_password" {
   type        = string
   sensitive   = true
 }
-
-variable "vite_google_client_id" {
-  description = "Google Client ID for Frontend"
-  type        = string
-}
-
-variable "vite_google_maps_api_key" {
-  description = "Google Maps API Key for Frontend"
-  type        = string
-}
-
-variable "vite_api_url" {
-  description = "API URL for Frontend"
-  type        = string
-}

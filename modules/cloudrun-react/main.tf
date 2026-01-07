@@ -36,18 +36,6 @@ resource "google_cloud_run_service" "frontend" {
           name = "VITE_FALLBACK_LANGUAGE"
           value = "fr"
         }
-        env {
-          name = "VITE_GOOGLE_CLIENT_ID"
-          value = var.google_client_id
-        }
-        env {
-          name = "VITE_GOOGLE_MAPS_API_KEY"
-          value = var.google_maps_api_key
-        }
-        env {
-          name = "VITE_API_URL"
-          value = var.api_url
-        }
       }
     }
   }
