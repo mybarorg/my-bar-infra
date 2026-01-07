@@ -65,6 +65,38 @@ resource "google_cloud_run_service" "backend" {
           name = "ADMIN_JS_SKIP_BUNDLE"
           value = "true"
         }
+        env {
+          name = "AUTH_JWT_SECRET"
+          value = var.auth_jwt_secret
+        }
+        env {
+          name = "AUTH_JWT_TOKEN_EXPIRES_IN"
+          value = var.auth_jwt_token_expires_in
+        }
+        env {
+          name = "AUTH_REFRESH_SECRET"
+          value = var.auth_refresh_secret
+        }
+        env {
+          name = "AUTH_REFRESH_TOKEN_EXPIRES_IN"
+          value = var.auth_refresh_token_expires_in
+        }
+        env {
+          name = "AUTH_FORGOT_SECRET"
+          value = var.auth_forgot_secret
+        }
+        env {
+          name = "AUTH_FORGOT_TOKEN_EXPIRES_IN"
+          value = var.auth_forgot_token_expires_in
+        }
+        env {
+          name = "AUTH_CONFIRM_EMAIL_SECRET"
+          value = var.auth_confirm_email_secret
+        }
+        env {
+          name = "AUTH_CONFIRM_EMAIL_TOKEN_EXPIRES_IN"
+          value = var.auth_confirm_email_token_expires_in
+        }
         # Add other necessary env vars here, e.g. NODE_ENV
         env {
           name  = "NODE_ENV"

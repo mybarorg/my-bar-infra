@@ -49,3 +49,48 @@ variable "db_password" {
   type        = string
   sensitive   = true
 }
+
+# Auth Variables
+variable "auth_jwt_secret" {
+  description = "JWT Secret"
+  type        = string
+  sensitive   = true
+}
+
+variable "auth_jwt_token_expires_in" {
+  description = "JWT Token Expiration"
+  type        = string
+}
+
+variable "auth_refresh_secret" {
+  description = "Refresh Token Secret"
+  type        = string
+  sensitive   = true
+}
+
+variable "auth_refresh_token_expires_in" {
+  description = "Refresh Token Expiration"
+  type        = string
+}
+
+variable "auth_forgot_secret" {
+  description = "Forgot Password Secret"
+  type        = string
+  sensitive   = true
+}
+
+variable "auth_forgot_token_expires_in" {
+  description = "Forgot Password Token Expiration"
+  type        = string
+}
+
+variable "auth_confirm_email_secret" {
+  description = "Confirm Email Secret"
+  type        = string
+  sensitive   = true
+}
+
+variable "auth_confirm_email_token_expires_in" {
+  description = "Confirm Email Token Expiration"
+  type        = string
+}

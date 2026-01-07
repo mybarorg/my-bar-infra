@@ -42,3 +42,39 @@ variable "redis_password" {
   type        = string
   sensitive   = true
 }
+
+variable "auth_jwt_secret" {
+  type      = string
+  sensitive = true
+}
+
+variable "auth_jwt_token_expires_in" {
+  type = string
+}
+
+variable "auth_refresh_secret" {
+  type      = string
+  sensitive = true
+}
+
+variable "auth_refresh_token_expires_in" {
+  type = string
+}
+
+variable "auth_forgot_secret" {
+  type      = string
+  sensitive = true
+}
+
+variable "auth_forgot_token_expires_in" {
+  type = string
+}
+
+variable "auth_confirm_email_secret" {
+  type      = string
+  sensitive = true
+}
+
+variable "auth_confirm_email_token_expires_in" {
+  type = string
+}

@@ -43,4 +43,12 @@ module "cloudrun_backend" {
   redis_host                        = var.redis_host
   redis_port                        = var.redis_port
   redis_password                    = var.redis_password
+  auth_jwt_secret                   = var.auth_jwt_secret
+  auth_jwt_token_expires_in         = var.auth_jwt_token_expires_in
+  auth_refresh_secret               = var.auth_refresh_secret
+  auth_refresh_token_expires_in     = var.auth_refresh_token_expires_in
+  auth_forgot_secret                = var.auth_forgot_secret
+  auth_forgot_token_expires_in      = var.auth_forgot_token_expires_in
+  auth_confirm_email_secret         = var.auth_confirm_email_secret
+  auth_confirm_email_token_expires_in = var.auth_confirm_email_token_expires_in
 }

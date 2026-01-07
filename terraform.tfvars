@@ -11,3 +11,13 @@ db_password       = "super-secure-password" # CHANGE THIS IN PRODUCTION
 redis_host     = "redis-13297.c335.europe-west2-1.gce.cloud.redislabs.com"
 redis_port     = "13297"
 redis_password = "qaTvHLCtzwchutuDLTp8LJXYBJck6sv7"
+
+# Auth
+auth_jwt_secret                   = "super-secret-jwt-key"
+auth_jwt_token_expires_in         = "15m"
+auth_refresh_secret               = "super-secret-refresh-key"
+auth_refresh_token_expires_in     = "7d"
+auth_forgot_secret                = "super-secret-forgot-key"
+auth_forgot_token_expires_in      = "1h"
+auth_confirm_email_secret         = "super-secret-confirm-email-key"
+auth_confirm_email_token_expires_in = "1h"
