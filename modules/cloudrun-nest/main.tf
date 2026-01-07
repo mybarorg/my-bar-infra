@@ -111,6 +111,10 @@ resource "google_cloud_run_service" "backend" {
         }
         # Add other necessary env vars here, e.g. NODE_ENV
         env {
+          name  = "APP_CORS_ORIGIN"
+          value = var.app_cors_origin
+        }
+        env {
           name  = "NODE_ENV"
           value = "production"
         }

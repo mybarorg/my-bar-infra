@@ -54,6 +54,7 @@ module "cloudrun_backend" {
   admin_session_secret              = var.admin_session_secret
   admin_cookie_password             = var.admin_cookie_password
   storage_bucket_name               = google_storage_bucket.attachments.name
+  app_cors_origin                   = var.app_cors_origin
 }
 
 resource "google_storage_bucket" "attachments" {

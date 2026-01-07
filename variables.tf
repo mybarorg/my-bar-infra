@@ -106,3 +106,8 @@ variable "admin_cookie_password" {
   type        = string
   sensitive   = true
 }
+
+variable "app_cors_origin" {
+  description = "CORS Origin"
+  type        = string
+}

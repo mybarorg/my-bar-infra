@@ -94,6 +94,11 @@ variable "storage_bucket_name" {
   type = string
 }
 
+variable "app_cors_origin" {
+  description = "CORS origin"
+  type        = string
+}
+
 
 
 
