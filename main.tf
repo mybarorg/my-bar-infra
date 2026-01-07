@@ -70,3 +70,9 @@ resource "google_storage_bucket" "attachments" {
     max_age_seconds = 3600
   }
 }
+
+resource "google_storage_bucket_iam_member" "public_read" {
+  bucket = google_storage_bucket.attachments.name
+  role   = "roles/storage.objectViewer"
+  member = "allUsers"
+}
