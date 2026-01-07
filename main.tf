@@ -19,6 +19,9 @@ module "cloudrun_react" {
   project_id = var.project_id
   region     = var.region
   image_name = var.image_name
+  google_client_id    = var.vite_google_client_id
+  google_maps_api_key = var.vite_google_maps_api_key
+  api_url             = var.vite_api_url
 }
 
 module "database" {
