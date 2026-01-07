@@ -23,3 +23,7 @@ auth_confirm_email_secret         = "super-secret-confirm-email-key"
 auth_confirm_email_token_expires_in = "1h"
 admin_session_secret              = "secret"
 admin_cookie_password             = "secret"
+
+vite_google_client_id = "479729038685-1vabc27ugk365ec5fsmls2n3odua59ii.apps.googleusercontent.com"
+vite_google_maps_api_key = "AIzaSyDTh95ynhTtnYvK2B9P6eB0XvmxhmP1wbM"
+vite_api_url = "https://my-bar-backend-dev-479729038685.europe-west1.run.app"
