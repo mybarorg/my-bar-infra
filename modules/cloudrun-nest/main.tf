@@ -59,7 +59,7 @@ resource "google_cloud_run_service" "backend" {
         }
         env {
           name = "REDIS_TLS_ENABLED"
-          value = "true"
+          value = var.redis_tls_enabled
         }
         env {
           name = "ADMIN_JS_SKIP_BUNDLE"

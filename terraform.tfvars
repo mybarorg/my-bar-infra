@@ -11,6 +11,7 @@ db_password       = "super-secure-password" # CHANGE THIS IN PRODUCTION
 redis_host     = "redis-13297.c335.europe-west2-1.gce.cloud.redislabs.com"
 redis_port     = "13297"
 redis_password = "qaTvHLCtzwchutuDLTp8LJXYBJck6sv7"
+redis_tls_enabled = false
 
 # Auth
 auth_jwt_secret                   = "super-secret-jwt-key"

@@ -28,6 +28,11 @@ variable "redis_port" {
   type        = string
 }
 
+variable "redis_tls_enabled" {
+  description = "Redis TLS enabled"
+  type        = bool
+}
+
 variable "redis_password" {
   description = "Redis password"
   type        = string
