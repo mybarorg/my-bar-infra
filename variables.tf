@@ -116,3 +116,8 @@ variable "app_cors_origin" {
   description = "CORS Origin"
   type        = string
 }
+
+variable "google_client_id" {
+  description = "Google Client ID"
+  type        = string
+}

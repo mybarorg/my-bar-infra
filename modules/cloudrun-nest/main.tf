@@ -113,6 +113,10 @@ resource "google_cloud_run_service" "backend" {
           name  = "GCP_PROJECT_ID"
           value = var.project_id
         }
+        env {
+          name  = "GOOGLE_CLIENT_ID"
+          value = var.google_client_id
+        }
         # Add other necessary env vars here, e.g. NODE_ENV
         env {
           name  = "APP_CORS_ORIGIN"
