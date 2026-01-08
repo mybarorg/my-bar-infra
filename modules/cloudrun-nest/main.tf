@@ -106,8 +106,12 @@ resource "google_cloud_run_service" "backend" {
           value = var.admin_cookie_password
         }
         env {
-          name  = "STORAGE_BUCKET_NAME"
+          name  = "GCP_BUCKET_NAME"
           value = var.storage_bucket_name
+        }
+        env {
+          name  = "GCP_PROJECT_ID"
+          value = var.project_id
         }
         # Add other necessary env vars here, e.g. NODE_ENV
         env {
