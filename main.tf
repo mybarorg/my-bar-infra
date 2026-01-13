@@ -1,6 +1,11 @@
 terraform {
   required_version = ">= 1.5.0"
 
+  backend "gcs" {
+    bucket = "mybar-472412-terraform-state"
+    prefix = "dev"
+  }
+
   required_providers {
     google = {
       source  = "hashicorp/google"
@@ -57,6 +62,12 @@ module "cloudrun_backend" {
   storage_bucket_name               = google_storage_bucket.attachments.name
   app_cors_origin                   = var.app_cors_origin
   google_client_id                  = var.google_client_id
+}
+
+module "cloudstorage_terraform_state" {
+  source     = "./modules/cloudstorage-infra"
+  project_id = var.project_id
+  region     = var.region
 }
 
 resource "google_storage_bucket" "attachments" {
