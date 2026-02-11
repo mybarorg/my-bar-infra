@@ -3,7 +3,6 @@ terraform {
 
   backend "gcs" {
     bucket = "mybar-472412-terraform-state"
-    prefix = "dev"
   }
 
   required_providers {
@@ -30,7 +29,7 @@ module "database" {
   source        = "./modules/cloudsql-pg"
   project_id    = var.project_id
   region        = var.region
-  instance_name = "my-bar-db-instance-dev"
+  instance_name = "my-bar-db-instance-${terraform.workspace}"
   db_name       = var.db_name
   db_user       = var.db_user
   db_password   = var.db_password
@@ -71,7 +70,7 @@ module "cloudstorage_terraform_state" {
 }
 
 resource "google_storage_bucket" "attachments" {
-  name          = "${var.project_id}-attachments"
+  name          = "${var.project_id}-attachments-${terraform.workspace}"
   location      = var.region
   force_destroy = false
 

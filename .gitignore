@@ -1,1 +1,4 @@
 .terraform/
+.bmad-core
+.bmad-infrastructure-devops
+AGENTS.md

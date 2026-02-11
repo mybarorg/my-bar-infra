@@ -1,0 +1,74 @@
+name: "Terraform CD - GCP"
+
+on:
+  push:
+    branches: [ "dev", "main" ] # 'main' correspond à la prod ici
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  terraform:
+    name: "Terraform Workflow"
+    runs-on: ubuntu-latest
+    # Si c'est la branche main, on assigne l'environnement 'production'
+    # C'est ce qui déclenche la demande de validation manuelle via GitHub
+    environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'development' }}
+    
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      # 1. Récupération du code
+      - name: Checkout
+        uses: actions/checkout@v3
+
+      # 2. Authentification GCP
+      - name: 'Google Auth'
+        uses: 'google-github-actions/auth@v1'
+        with:
+          credentials_json: '${{ secrets.GCP_CREDENTIALS }}'
+
+      # 3. Setup Terraform
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v2
+
+      # 4. Logique de détermination de l'environnement (Workspace & Vars)
+      - name: Set Environment Context
+        id: context
+        run: |
+          # Par défaut on vise le dev
+          WORKSPACE="dev"
+          TFVARS="environments/dev.tfvars"
+          
+          # Si on est sur main (Prod)
+          if [[ "${{ github.ref_name }}" == "main" ]] || [[ "${{ github.base_ref }}" == "main" ]]; then
+            WORKSPACE="prod"
+            TFVARS="environments/prod.tfvars"
+          fi
+          
+          echo "Selected Workspace: $WORKSPACE"
+          echo "Selected Vars: $TFVARS"
+          
+          # Export pour les étapes suivantes
+          echo "TF_WORKSPACE=$WORKSPACE" >> $GITHUB_ENV
+          echo "TF_VAR_FILE=$TFVARS" >> $GITHUB_ENV
+
+      # 5. Init & Format check
+      - name: Terraform Init
+        run: terraform init
+
+      - name: Terraform Format
+        run: terraform fmt -check
+
+      # 6. Terraform Plan (S'exécute TOUJOURS : PR et Push)
+      - name: Terraform Plan
+        run: terraform plan -var-file="${{ env.TF_VAR_FILE }}" -out=tfplan
+
+      # 7. Terraform Apply (Logique conditionnelle)
+      # Cas A : Branche DEV (Push direct) -> Apply automatique
+      # Cas B : Branche MAIN (Push/Merge) -> Apply (Attendra la validation grâce à 'environment: production' ligne 14)
+      # On n'applique JAMAIS sur une Pull Request, seulement après le merge
+      - name: Terraform Apply
+        if: github.event_name == 'push'
+        run: terraform apply -auto-approve tfplan

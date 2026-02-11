@@ -1,5 +1,5 @@
 resource "google_storage_bucket" "terraform_state" {
-  name          = "${var.project_id}-terraform-state"
+  name          = "${var.project_id}-${terraform.workspace}-terraform-state"
   location      = var.region
   force_destroy = false
 
@@ -11,6 +11,11 @@ resource "google_storage_bucket" "terraform_state" {
 
   lifecycle {
     prevent_destroy = true
+  }
+
+  labels = {
+    environment = terraform.workspace
+    managed_by  = "terraform"
   }
 }
 
