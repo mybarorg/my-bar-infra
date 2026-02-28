@@ -43,6 +43,12 @@ variable "db_user" {
   type        = string
 }
 
+variable "db_password_rotation_version" {
+  description = "Bump this value to rotate the generated DB password."
+  type        = number
+  default     = 1
+}
+
 variable "auth_jwt_token_expires_in" {
   description = "JWT Token Expiration"
   type        = string

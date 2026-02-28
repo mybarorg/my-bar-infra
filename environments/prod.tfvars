@@ -3,9 +3,10 @@ region     = "europe-west1"
 image_name = "europe-west1-docker.pkg.dev/mybar-472412/my-bar-frontend-prod/my-bar-frontend-prod:latest"
 
 # Backend & Database
-backend_image_name = "europe-west1-docker.pkg.dev/mybar-472412/my-bar-backend-prod/my-bar-backend-prod:latest"
-db_name            = "mybar_db"
-db_user            = "mybar_user"
+backend_image_name           = "europe-west1-docker.pkg.dev/mybar-472412/my-bar-backend-prod/my-bar-backend-prod:latest"
+db_name                      = "mybar_db"
+db_user                      = "mybar_user"
+db_password_rotation_version = 1
 
 # TODO: update redis for prod
 redis_host        = "redis-13297.c335.europe-west2-1.gce.cloud.redislabs.com"

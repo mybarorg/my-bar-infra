@@ -57,6 +57,10 @@ resource "google_secret_manager_secret" "admin_cookie_password" {
 resource "random_password" "db_password" {
   length  = 32
   special = true
+
+  keepers = {
+    rotation_version = var.db_password_rotation_version
+  }
 }
 
 resource "random_password" "redis_password" {
