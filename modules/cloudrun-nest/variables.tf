@@ -131,4 +131,9 @@ variable "storage_bucket_members" {
   default     = []
 }
 
+variable "storage_bucket_member_map" {
+  description = "IAM members granted object-level access to the attachments bucket with static keys for for_each."
+  type        = map(string)
+  default     = {}
+}
 
