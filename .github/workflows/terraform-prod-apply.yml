@@ -1,0 +1,65 @@
+name: "Terraform Prod Apply"
+
+on:
+  push:
+    branches: ["main"]
+
+concurrency:
+  group: terraform-prod-apply
+  cancel-in-progress: false
+
+jobs:
+  terraform-prod-apply:
+    name: "Terraform Prod Apply"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    environment: production
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      TF_WORKSPACE: prod
+      TF_VAR_FILE: environments/prod.tfvars
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Google Auth
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_CREDENTIALS }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Validate Context Files
+        run: |
+          test -f "${TF_VAR_FILE}" || { echo "Missing vars file: ${TF_VAR_FILE}"; exit 1; }
+
+      - name: Terraform Init
+        run: terraform init
+
+      - name: Terraform Workspace
+        run: terraform workspace select "${TF_WORKSPACE}" || terraform workspace new "${TF_WORKSPACE}"
+
+      - name: Terraform Format
+        run: terraform fmt -check
+
+      - name: Terraform Validate
+        run: terraform validate
+
+      - name: Terraform Security Scan
+        uses: aquasecurity/tfsec-action@v1.0.3
+        with:
+          soft_fail: false
+
+      - name: Terraform Plan
+        run: terraform plan -input=false -var-file="${TF_VAR_FILE}" -out=tfplan
+
+      - name: Terraform Apply
+        run: terraform apply -input=false -auto-approve tfplan

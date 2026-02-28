@@ -33,12 +33,6 @@ variable "redis_tls_enabled" {
   type        = bool
 }
 
-variable "redis_password" {
-  description = "Redis password"
-  type        = string
-  sensitive   = true
-}
-
 variable "db_name" {
   description = "The name of the database"
   type        = string
@@ -49,28 +43,9 @@ variable "db_user" {
   type        = string
 }
 
-variable "db_password" {
-  description = "The database password"
-  type        = string
-  sensitive   = true
-}
-
-# Auth Variables
-variable "auth_jwt_secret" {
-  description = "JWT Secret"
-  type        = string
-  sensitive   = true
-}
-
 variable "auth_jwt_token_expires_in" {
   description = "JWT Token Expiration"
   type        = string
-}
-
-variable "auth_refresh_secret" {
-  description = "Refresh Token Secret"
-  type        = string
-  sensitive   = true
 }
 
 variable "auth_refresh_token_expires_in" {
@@ -78,38 +53,14 @@ variable "auth_refresh_token_expires_in" {
   type        = string
 }
 
-variable "auth_forgot_secret" {
-  description = "Forgot Password Secret"
-  type        = string
-  sensitive   = true
-}
-
 variable "auth_forgot_token_expires_in" {
   description = "Forgot Password Token Expiration"
   type        = string
 }
 
-variable "auth_confirm_email_secret" {
-  description = "Confirm Email Secret"
-  type        = string
-  sensitive   = true
-}
-
 variable "auth_confirm_email_token_expires_in" {
   description = "Confirm Email Token Expiration"
   type        = string
-}
-
-variable "admin_session_secret" {
-  description = "Admin Session Secret"
-  type        = string
-  sensitive   = true
-}
-
-variable "admin_cookie_password" {
-  description = "Admin Cookie Password"
-  type        = string
-  sensitive   = true
 }
 
 variable "app_cors_origin" {
@@ -120,4 +71,40 @@ variable "app_cors_origin" {
 variable "google_client_id" {
   description = "Google Client ID"
   type        = string
+}
+
+variable "backend_service_account_id" {
+  description = "Service account id for backend runtime."
+  type        = string
+  default     = "my-bar-backend"
+}
+
+variable "allow_public_frontend" {
+  description = "Allow unauthenticated access to frontend Cloud Run service."
+  type        = bool
+  default     = true
+}
+
+variable "allow_public_backend" {
+  description = "Allow unauthenticated access to backend Cloud Run service."
+  type        = bool
+  default     = false
+}
+
+variable "allow_public_attachments_read" {
+  description = "Allow public read access to attachments bucket."
+  type        = bool
+  default     = false
+}
+
+variable "backend_invoker_members" {
+  description = "IAM members allowed to invoke backend service when not public."
+  type        = list(string)
+  default     = []
+}
+
+variable "alert_notification_channels" {
+  description = "Monitoring notification channel IDs used for alert policies."
+  type        = list(string)
+  default     = []
 }

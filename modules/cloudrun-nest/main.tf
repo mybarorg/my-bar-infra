@@ -1,12 +1,12 @@
 resource "google_artifact_registry_repository" "nest_repo" {
   location      = var.region
-  repository_id = "my-bar-backend-dev"
+  repository_id = "my-bar-backend-${terraform.workspace}"
   description   = "Repository for the NestJS backend"
   format        = "DOCKER"
 }
 
 resource "google_cloud_run_service" "backend" {
-  name     = "my-bar-backend-dev"
+  name     = "my-bar-backend-${terraform.workspace}"
   location = var.region
 
   template {
@@ -16,6 +16,7 @@ resource "google_cloud_run_service" "backend" {
       }
     }
     spec {
+      service_account_name = var.runtime_service_account_email
       containers {
         image = var.image_name
         ports {
@@ -26,16 +27,21 @@ resource "google_cloud_run_service" "backend" {
           value = "/cloudsql/${var.cloudsql_instance_connection_name}"
         }
         env {
-            name = "DATABASE_PORT"
-            value = "5432"
+          name  = "DATABASE_PORT"
+          value = "5432"
         }
         env {
           name  = "DATABASE_USERNAME"
           value = var.db_user
         }
         env {
-          name  = "DATABASE_PASSWORD"
-          value = var.db_password
+          name = "DATABASE_PASSWORD"
+          value_from {
+            secret_key_ref {
+              name = var.db_password_secret_name
+              key  = "latest"
+            }
+          }
         }
         env {
           name  = "DATABASE_NAME"
@@ -46,64 +52,99 @@ resource "google_cloud_run_service" "backend" {
           value = "postgres"
         }
         env {
-          name = "REDIS_HOST"
+          name  = "REDIS_HOST"
           value = var.redis_host
         }
         env {
-          name = "REDIS_PORT"
+          name  = "REDIS_PORT"
           value = var.redis_port
         }
         env {
           name = "REDIS_PASSWORD"
-          value = var.redis_password
+          value_from {
+            secret_key_ref {
+              name = var.redis_password_secret_name
+              key  = "latest"
+            }
+          }
         }
         env {
-          name = "REDIS_TLS_ENABLED"
+          name  = "REDIS_TLS_ENABLED"
           value = var.redis_tls_enabled
         }
         env {
-          name = "ADMIN_JS_SKIP_BUNDLE"
+          name  = "ADMIN_JS_SKIP_BUNDLE"
           value = "true"
         }
         env {
           name = "AUTH_JWT_SECRET"
-          value = var.auth_jwt_secret
+          value_from {
+            secret_key_ref {
+              name = var.auth_jwt_secret_name
+              key  = "latest"
+            }
+          }
         }
         env {
-          name = "AUTH_JWT_TOKEN_EXPIRES_IN"
+          name  = "AUTH_JWT_TOKEN_EXPIRES_IN"
           value = var.auth_jwt_token_expires_in
         }
         env {
           name = "AUTH_REFRESH_SECRET"
-          value = var.auth_refresh_secret
+          value_from {
+            secret_key_ref {
+              name = var.auth_refresh_secret_name
+              key  = "latest"
+            }
+          }
         }
         env {
-          name = "AUTH_REFRESH_TOKEN_EXPIRES_IN"
+          name  = "AUTH_REFRESH_TOKEN_EXPIRES_IN"
           value = var.auth_refresh_token_expires_in
         }
         env {
           name = "AUTH_FORGOT_SECRET"
-          value = var.auth_forgot_secret
+          value_from {
+            secret_key_ref {
+              name = var.auth_forgot_secret_name
+              key  = "latest"
+            }
+          }
         }
         env {
-          name = "AUTH_FORGOT_TOKEN_EXPIRES_IN"
+          name  = "AUTH_FORGOT_TOKEN_EXPIRES_IN"
           value = var.auth_forgot_token_expires_in
         }
         env {
           name = "AUTH_CONFIRM_EMAIL_SECRET"
-          value = var.auth_confirm_email_secret
+          value_from {
+            secret_key_ref {
+              name = var.auth_confirm_email_secret_name
+              key  = "latest"
+            }
+          }
         }
         env {
-          name = "AUTH_CONFIRM_EMAIL_TOKEN_EXPIRES_IN"
+          name  = "AUTH_CONFIRM_EMAIL_TOKEN_EXPIRES_IN"
           value = var.auth_confirm_email_token_expires_in
         }
         env {
           name = "ADMIN_SESSION_SECRET"
-          value = var.admin_session_secret
+          value_from {
+            secret_key_ref {
+              name = var.admin_session_secret_name
+              key  = "latest"
+            }
+          }
         }
         env {
-          name  = "ADMIN_COOKIE_PASSWORD"
-          value = var.admin_cookie_password
+          name = "ADMIN_COOKIE_PASSWORD"
+          value_from {
+            secret_key_ref {
+              name = var.admin_cookie_password_name
+              key  = "latest"
+            }
+          }
         }
         env {
           name  = "GCP_BUCKET_NAME"
@@ -143,25 +184,31 @@ resource "google_cloud_run_service" "backend" {
   }
 }
 
-data "google_project" "project" {
-  project_id = var.project_id
-}
-
 resource "google_storage_bucket_iam_member" "backend_access" {
-  bucket = var.storage_bucket_name
-  role   = "roles/storage.objectAdmin"
-  member = "serviceAccount:${data.google_project.project.number}-compute@developer.gserviceaccount.com"
+  for_each = toset(var.storage_bucket_members)
+  bucket   = var.storage_bucket_name
+  role     = "roles/storage.objectUser"
+  member   = each.value
 }
 
-# Allow public access
+# Optional public access
 resource "google_cloud_run_service_iam_member" "public_invoker" {
+  count    = var.allow_unauthenticated ? 1 : 0
   service  = google_cloud_run_service.backend.name
   location = var.region
   role     = "roles/run.invoker"
   member   = "allUsers"
 }
 
+resource "google_cloud_run_service_iam_member" "authorized_invoker" {
+  for_each = toset(var.invoker_members)
+  service  = google_cloud_run_service.backend.name
+  location = var.region
+  role     = "roles/run.invoker"
+  member   = each.value
+}
+
 output "cloud_run_url" {
-  value = google_cloud_run_service.backend.status[0].url
+  value       = google_cloud_run_service.backend.status[0].url
   description = "Public URL of the backend Cloud Run service"
 }
