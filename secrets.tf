@@ -135,16 +135,16 @@ resource "google_secret_manager_secret_version" "admin_cookie_password" {
 }
 
 locals {
-  backend_secret_ids = toset([
-    google_secret_manager_secret.db_password.secret_id,
-    google_secret_manager_secret.redis_password.secret_id,
-    google_secret_manager_secret.auth_jwt_secret.secret_id,
-    google_secret_manager_secret.auth_refresh_secret.secret_id,
-    google_secret_manager_secret.auth_forgot_secret.secret_id,
-    google_secret_manager_secret.auth_confirm_email_secret.secret_id,
-    google_secret_manager_secret.admin_session_secret.secret_id,
-    google_secret_manager_secret.admin_cookie_password.secret_id
-  ])
+  backend_secret_ids = {
+    db_password        = google_secret_manager_secret.db_password.secret_id
+    redis_password     = google_secret_manager_secret.redis_password.secret_id
+    auth_jwt_secret    = google_secret_manager_secret.auth_jwt_secret.secret_id
+    auth_refresh       = google_secret_manager_secret.auth_refresh_secret.secret_id
+    auth_forgot        = google_secret_manager_secret.auth_forgot_secret.secret_id
+    auth_confirm_email = google_secret_manager_secret.auth_confirm_email_secret.secret_id
+    admin_session      = google_secret_manager_secret.admin_session_secret.secret_id
+    admin_cookie       = google_secret_manager_secret.admin_cookie_password.secret_id
+  }
 }
 
 resource "google_secret_manager_secret_iam_member" "backend_secret_access" {

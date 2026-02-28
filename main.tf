@@ -83,7 +83,9 @@ module "cloudrun_backend" {
   runtime_service_account_email       = google_service_account.backend_runtime.email
   allow_unauthenticated               = var.allow_public_backend
   invoker_members                     = var.backend_invoker_members
-  storage_bucket_members              = ["serviceAccount:${google_service_account.backend_runtime.email}"]
+  storage_bucket_member_map = {
+    backend_runtime = "serviceAccount:${google_service_account.backend_runtime.email}"
+  }
 }
 
 resource "google_storage_bucket" "attachments" {

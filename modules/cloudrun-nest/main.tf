@@ -184,8 +184,15 @@ resource "google_cloud_run_service" "backend" {
   }
 }
 
+locals {
+  # Prefer map input to keep deterministic for_each keys at plan time.
+  resolved_storage_bucket_member_map = length(var.storage_bucket_member_map) > 0 ? var.storage_bucket_member_map : {
+    for member in var.storage_bucket_members : member => member
+  }
+}
+
 resource "google_storage_bucket_iam_member" "backend_access" {
-  for_each = toset(var.storage_bucket_members)
+  for_each = local.resolved_storage_bucket_member_map
   bucket   = var.storage_bucket_name
   role     = "roles/storage.objectUser"
   member   = each.value
