@@ -8,7 +8,7 @@ db_name            = "mybar_db"
 db_user            = "mybar_user"
 
 redis_host        = "redis-18300.c304.europe-west1-2.gce.cloud.redislabs.com"
-redis_port        = "13297"
+redis_port        = "18300"
 redis_tls_enabled = true
 
 # Auth
