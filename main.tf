@@ -89,7 +89,7 @@ module "cloudrun_backend" {
 }
 
 resource "google_storage_bucket" "attachments" {
-  name          = "${var.project_id}-attachments-${terraform.workspace}"
+  name          = "${var.project_id}-attachments"
   location      = var.region
   force_destroy = true
 
