@@ -7,7 +7,7 @@ backend_image_name = "europe-west1-docker.pkg.dev/mybar-472412/my-bar-backend-de
 db_name            = "mybar_db"
 db_user            = "mybar_user"
 
-redis_host        = "redis-13297.c335.europe-west2-1.gce.cloud.redislabs.com"
+redis_host        = "redis-18300.c304.europe-west1-2.gce.cloud.redislabs.com"
 redis_port        = "13297"
 redis_tls_enabled = true
 
