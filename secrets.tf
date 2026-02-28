@@ -53,3 +53,103 @@ resource "google_secret_manager_secret" "admin_cookie_password" {
     auto {}
   }
 }
+
+resource "random_password" "db_password" {
+  length  = 32
+  special = true
+}
+
+resource "random_password" "redis_password" {
+  length  = 32
+  special = true
+}
+
+resource "random_password" "auth_jwt_secret" {
+  length  = 48
+  special = true
+}
+
+resource "random_password" "auth_refresh_secret" {
+  length  = 48
+  special = true
+}
+
+resource "random_password" "auth_forgot_secret" {
+  length  = 48
+  special = true
+}
+
+resource "random_password" "auth_confirm_email_secret" {
+  length  = 48
+  special = true
+}
+
+resource "random_password" "admin_session_secret" {
+  length  = 48
+  special = true
+}
+
+resource "random_password" "admin_cookie_password" {
+  length  = 48
+  special = true
+}
+
+resource "google_secret_manager_secret_version" "db_password" {
+  secret      = google_secret_manager_secret.db_password.id
+  secret_data = random_password.db_password.result
+}
+
+resource "google_secret_manager_secret_version" "redis_password" {
+  secret      = google_secret_manager_secret.redis_password.id
+  secret_data = random_password.redis_password.result
+}
+
+resource "google_secret_manager_secret_version" "auth_jwt_secret" {
+  secret      = google_secret_manager_secret.auth_jwt_secret.id
+  secret_data = random_password.auth_jwt_secret.result
+}
+
+resource "google_secret_manager_secret_version" "auth_refresh_secret" {
+  secret      = google_secret_manager_secret.auth_refresh_secret.id
+  secret_data = random_password.auth_refresh_secret.result
+}
+
+resource "google_secret_manager_secret_version" "auth_forgot_secret" {
+  secret      = google_secret_manager_secret.auth_forgot_secret.id
+  secret_data = random_password.auth_forgot_secret.result
+}
+
+resource "google_secret_manager_secret_version" "auth_confirm_email_secret" {
+  secret      = google_secret_manager_secret.auth_confirm_email_secret.id
+  secret_data = random_password.auth_confirm_email_secret.result
+}
+
+resource "google_secret_manager_secret_version" "admin_session_secret" {
+  secret      = google_secret_manager_secret.admin_session_secret.id
+  secret_data = random_password.admin_session_secret.result
+}
+
+resource "google_secret_manager_secret_version" "admin_cookie_password" {
+  secret      = google_secret_manager_secret.admin_cookie_password.id
+  secret_data = random_password.admin_cookie_password.result
+}
+
+locals {
+  backend_secret_ids = toset([
+    google_secret_manager_secret.db_password.secret_id,
+    google_secret_manager_secret.redis_password.secret_id,
+    google_secret_manager_secret.auth_jwt_secret.secret_id,
+    google_secret_manager_secret.auth_refresh_secret.secret_id,
+    google_secret_manager_secret.auth_forgot_secret.secret_id,
+    google_secret_manager_secret.auth_confirm_email_secret.secret_id,
+    google_secret_manager_secret.admin_session_secret.secret_id,
+    google_secret_manager_secret.admin_cookie_password.secret_id
+  ])
+}
+
+resource "google_secret_manager_secret_iam_member" "backend_secret_access" {
+  for_each  = local.backend_secret_ids
+  secret_id = each.value
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.backend_runtime.email}"
+}
