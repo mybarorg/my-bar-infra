@@ -1,12 +1,12 @@
 resource "google_artifact_registry_repository" "react_repo" {
   location      = var.region
-  repository_id = "my-bar-frontend-${terraform.workspace}"
+  repository_id = var.service_name
   description   = "Repository for the React frontend"
   format        = "DOCKER"
 }
 
 resource "google_cloud_run_service" "frontend" {
-  name     = "my-bar-frontend-${terraform.workspace}"
+  name     = var.service_name
   location = var.region
 
   template {

@@ -14,7 +14,7 @@ variable "image_name" {
 }
 
 variable "backend_image_name" {
-  description = "Docker image for NesJS backend"
+  description = "Docker image for NestJS backend"
   type        = string
 }
 
@@ -77,12 +77,6 @@ variable "app_cors_origin" {
 variable "google_client_id" {
   description = "Google Client ID"
   type        = string
-}
-
-variable "backend_service_account_id" {
-  description = "Service account id for backend runtime."
-  type        = string
-  default     = "my-bar-backend"
 }
 
 variable "allow_public_frontend" {

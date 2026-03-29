@@ -1,12 +1,12 @@
 resource "google_artifact_registry_repository" "nest_repo" {
   location      = var.region
-  repository_id = "my-bar-backend-${terraform.workspace}"
+  repository_id = var.service_name
   description   = "Repository for the NestJS backend"
   format        = "DOCKER"
 }
 
 resource "google_cloud_run_service" "backend" {
-  name     = "my-bar-backend-${terraform.workspace}"
+  name     = var.service_name
   location = var.region
 
   template {
