@@ -63,10 +63,12 @@ jobs:
       - name: Post Plan to PR
         uses: actions/github-script@v7
         if: always()
+        env:
+          PLAN_PATH: ${{ github.workspace }}/environments/${{ matrix.environment }}/plan.txt
         with:
           script: |
             const fs = require('fs');
-            const plan = fs.readFileSync('environments/${{ matrix.environment }}/plan.txt', 'utf8');
+            const plan = fs.readFileSync(process.env.PLAN_PATH, 'utf8');
             const truncated = plan.length > 60000 ? '...(truncated)\n' + plan.slice(-60000) : plan;
             const status = '${{ steps.plan.outputs.exitcode }}' === '0' ? '✅' : '⚠️';
             github.rest.issues.createComment({
