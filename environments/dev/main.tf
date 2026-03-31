@@ -82,6 +82,18 @@ resource "google_project_iam_member" "backend_cloudsql_client" {
   member  = "serviceAccount:${google_service_account.backend_runtime.email}"
 }
 
+resource "google_project_iam_member" "backend_cloudsql_instance_user" {
+  project = var.project_id
+  role    = "roles/cloudsql.instanceUser"
+  member  = "serviceAccount:${google_service_account.backend_runtime.email}"
+}
+
+resource "google_service_account_iam_member" "deployer_act_as_backend_runtime" {
+  service_account_id = google_service_account.backend_runtime.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${var.deployer_service_account_email}"
+}
+
 resource "google_storage_bucket_iam_member" "public_read" {
   count  = var.allow_public_attachments_read ? 1 : 0
   bucket = google_storage_bucket.attachments.name

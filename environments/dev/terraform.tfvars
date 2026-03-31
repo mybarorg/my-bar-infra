@@ -23,3 +23,5 @@ allow_public_frontend               = true
 allow_public_backend                = true
 allow_public_attachments_read       = false
 backend_invoker_members             = []
+
+deployer_service_account_email = "github-actions-deployer@mybar-472412.iam.gserviceaccount.com"

@@ -108,3 +108,8 @@ variable "alert_notification_channels" {
   type        = list(string)
   default     = []
 }
+
+variable "deployer_service_account_email" {
+  description = "Email of the GitHub Actions deployer service account that deploys to Cloud Run."
+  type        = string
+}
