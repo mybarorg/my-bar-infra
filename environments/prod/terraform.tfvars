@@ -26,7 +26,7 @@ allow_public_attachments_read       = false
 backend_invoker_members             = []
 
 # Mail (TODO: update with real SMTP provider values)
-mail_host         = "smtp.example.com"
+mail_host          = "smtp.example.com"
 mail_port          = "587"
 mail_user          = ""
 mail_ignore_tls    = false
