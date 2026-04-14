@@ -98,6 +98,23 @@ resource "random_password" "admin_cookie_password" {
   special = true
 }
 
+resource "google_secret_manager_secret" "mail_password" {
+  secret_id = "mail-password-prod"
+  replication {
+    auto {}
+  }
+}
+
+resource "random_password" "mail_password" {
+  length  = 32
+  special = false
+}
+
+resource "google_secret_manager_secret_version" "mail_password" {
+  secret      = google_secret_manager_secret.mail_password.id
+  secret_data = random_password.mail_password.result
+}
+
 resource "google_secret_manager_secret_version" "db_password" {
   secret      = google_secret_manager_secret.db_password.id
   secret_data = random_password.db_password.result
@@ -148,6 +165,7 @@ locals {
     auth_confirm_email = google_secret_manager_secret.auth_confirm_email_secret.secret_id
     admin_session      = google_secret_manager_secret.admin_session_secret.secret_id
     admin_cookie       = google_secret_manager_secret.admin_cookie_password.secret_id
+    mail_password      = google_secret_manager_secret.mail_password.secret_id
   }
 }
 

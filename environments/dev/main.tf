@@ -59,6 +59,16 @@ module "cloudrun_backend" {
   storage_bucket_member_map = {
     backend_runtime = "serviceAccount:${google_service_account.backend_runtime.email}"
   }
+  mail_host                 = var.mail_host
+  mail_port                 = var.mail_port
+  mail_user                 = var.mail_user
+  mail_password_secret_name = google_secret_manager_secret.mail_password.secret_id
+  mail_ignore_tls           = var.mail_ignore_tls
+  mail_secure               = var.mail_secure
+  mail_require_tls          = var.mail_require_tls
+  mail_default_email        = var.mail_default_email
+  mail_default_name         = var.mail_default_name
+  mail_client_port          = var.mail_client_port
 }
 
 resource "google_storage_bucket" "attachments" {

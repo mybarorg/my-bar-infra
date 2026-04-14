@@ -113,3 +113,50 @@ variable "deployer_service_account_email" {
   description = "Email of the GitHub Actions deployer service account that deploys to Cloud Run."
   type        = string
 }
+
+variable "mail_host" {
+  description = "SMTP host"
+  type        = string
+}
+
+variable "mail_port" {
+  description = "SMTP port"
+  type        = string
+}
+
+variable "mail_user" {
+  description = "SMTP user"
+  type        = string
+  default     = ""
+}
+
+variable "mail_ignore_tls" {
+  description = "Ignore TLS for SMTP"
+  type        = bool
+}
+
+variable "mail_secure" {
+  description = "Use secure SMTP connection"
+  type        = bool
+}
+
+variable "mail_require_tls" {
+  description = "Require TLS for SMTP"
+  type        = bool
+}
+
+variable "mail_default_email" {
+  description = "Default sender email address"
+  type        = string
+}
+
+variable "mail_default_name" {
+  description = "Default sender display name"
+  type        = string
+}
+
+variable "mail_client_port" {
+  description = "Mail client web UI port (e.g. Mailhog in dev)"
+  type        = string
+  default     = ""
+}

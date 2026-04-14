@@ -167,6 +167,51 @@ resource "google_cloud_run_service" "backend" {
           name  = "NODE_ENV"
           value = "production"
         }
+        env {
+          name  = "MAIL_HOST"
+          value = var.mail_host
+        }
+        env {
+          name  = "MAIL_PORT"
+          value = var.mail_port
+        }
+        env {
+          name  = "MAIL_USER"
+          value = var.mail_user
+        }
+        env {
+          name = "MAIL_PASSWORD"
+          value_from {
+            secret_key_ref {
+              name = var.mail_password_secret_name
+              key  = "latest"
+            }
+          }
+        }
+        env {
+          name  = "MAIL_IGNORE_TLS"
+          value = var.mail_ignore_tls
+        }
+        env {
+          name  = "MAIL_SECURE"
+          value = var.mail_secure
+        }
+        env {
+          name  = "MAIL_REQUIRE_TLS"
+          value = var.mail_require_tls
+        }
+        env {
+          name  = "MAIL_DEFAULT_EMAIL"
+          value = var.mail_default_email
+        }
+        env {
+          name  = "MAIL_DEFAULT_NAME"
+          value = var.mail_default_name
+        }
+        env {
+          name  = "MAIL_CLIENT_PORT"
+          value = var.mail_client_port
+        }
       }
     }
   }

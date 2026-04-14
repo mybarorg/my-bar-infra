@@ -24,3 +24,14 @@ allow_public_frontend               = true
 allow_public_backend                = true
 allow_public_attachments_read       = false
 backend_invoker_members             = []
+
+# Mail (TODO: update with real SMTP provider values)
+mail_host         = "smtp.example.com"
+mail_port          = "587"
+mail_user          = ""
+mail_ignore_tls    = false
+mail_secure        = false
+mail_require_tls   = true
+mail_default_email = "noreply@example.com"
+mail_default_name  = "No Reply"
+mail_client_port   = ""

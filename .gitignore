@@ -1,7 +1,4 @@
 .terraform/
-.bmad-core
-.bmad-infrastructure-devops
-AGENTS.md
 *.tfplan
 *.tfstate
 *.tfstate.*

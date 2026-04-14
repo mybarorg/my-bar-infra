@@ -25,3 +25,14 @@ allow_public_attachments_read       = false
 backend_invoker_members             = []
 
 deployer_service_account_email = "github-actions-deployer@mybar-472412.iam.gserviceaccount.com"
+
+# Mail (Mailhog in dev)
+mail_host          = "localhost"
+mail_port          = "1025"
+mail_user          = ""
+mail_ignore_tls    = true
+mail_secure        = false
+mail_require_tls   = false
+mail_default_email = "noreply@example.com"
+mail_default_name  = "No Reply"
+mail_client_port   = "1080"
