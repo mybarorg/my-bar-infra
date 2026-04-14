@@ -27,11 +27,11 @@ backend_invoker_members             = []
 deployer_service_account_email = "github-actions-deployer@mybar-472412.iam.gserviceaccount.com"
 
 # Mail (Mailhog in dev)
-mail_host          = "smtp.gmail.com"
-mail_port          = "465"
-mail_user          = "mybar.app.contact@gmail.com"
-mail_ignore_tls    = false
-mail_secure        = true
-mail_require_tls   = true
-mail_default_name  = "No Reply"
+mail_host         = "smtp.gmail.com"
+mail_port         = "465"
+mail_user         = "mybar.app.contact@gmail.com"
+mail_ignore_tls   = false
+mail_secure       = true
+mail_require_tls  = true
+mail_default_name = "No Reply"
 
