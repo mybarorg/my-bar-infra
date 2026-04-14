@@ -33,5 +33,6 @@ mail_user         = "mybar.app.contact@gmail.com"
 mail_ignore_tls   = false
 mail_secure       = true
 mail_require_tls  = true
-mail_default_name = "No Reply"
+mail_default_name  = "No Reply"
+mail_default_email = "mybar.app.contact@gmail.com"
 
