@@ -194,3 +194,9 @@ variable "mail_client_port" {
   default     = ""
 }
 
+variable "ingress_mode" {
+  description = "Mode d'ingress Cloud Run : 'all' (public), 'internal-and-cloud-load-balancing', ou 'internal'"
+  type        = string
+  default     = "all"
+}
+

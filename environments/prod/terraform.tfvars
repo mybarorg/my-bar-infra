@@ -35,3 +35,7 @@ mail_require_tls   = true
 mail_default_email = "noreply@example.com"
 mail_default_name  = "No Reply"
 mail_client_port   = ""
+
+# Load Balancer & Cloud Armor
+api_domain      = "api.my-bar.fr"
+vpn_cidr_ranges = ["35.210.225.204/32"]
