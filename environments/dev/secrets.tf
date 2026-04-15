@@ -105,13 +105,9 @@ resource "google_secret_manager_secret" "mail_password" {
   }
 }
 
-resource "random_password" "mail_password" {
-  length  = 32
-  special = false
-}
-
 resource "google_secret_manager_secret_version" "mail_password" {
-  secret = google_secret_manager_secret.mail_password.id
+  secret      = google_secret_manager_secret.mail_password.id
+  secret_data = var.mail_password
 }
 
 resource "google_secret_manager_secret_version" "db_password" {
