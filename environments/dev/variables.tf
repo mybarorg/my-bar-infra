@@ -170,3 +170,20 @@ variable "vpn_cidr_ranges" {
   description = "CIDRs des IPs de sortie VPN autorisées sur les routes /admin"
   type        = list(string)
 }
+
+variable "qr_code_method" {
+  description = "Méthode de chiffrement du qr code"
+  type        = string
+  default     = "sha256"
+}
+
+variable "app_url" {
+  description = "Url du backend NestJS"
+  type        = string
+}
+
+variable "app_debug" {
+  description = "Activation du debugging"
+  type        = bool
+  default     = false
+}
