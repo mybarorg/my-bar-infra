@@ -12,6 +12,12 @@ db_password_rotation_version = 1
 redis_host        = "redis-13297.c335.europe-west2-1.gce.cloud.redislabs.com"
 redis_port        = "13297"
 redis_tls_enabled = true
+qr_code_method    = "sha256"
+app_url           = "https://api.my-bar.fr"
+app_debug         = false
+#Sentry
+sentry_dsn         = "https://o4511224244797440.ingest.de.sentry.io/4511224246829136"
+sentry_environment = "production"
 
 # Auth
 auth_jwt_token_expires_in           = "15m"
@@ -39,6 +45,3 @@ mail_client_port   = ""
 api_domain      = "api.my-bar.fr"
 vpn_cidr_ranges = ["35.210.225.204/32"]
 
-qr_code_method = "sha256"
-app_url        = "https://api.my-bar.fr"
-app_debug      = false

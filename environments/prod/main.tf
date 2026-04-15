@@ -73,6 +73,8 @@ module "cloudrun_backend" {
   qr_code_method            = var.qr_code_method
   app_url                   = var.app_url
   app_debug                 = var.app_debug
+  sentry_dsn                = var.sentry_dsn
+  sentry_environment        = var.sentry_environment
 }
 
 module "lb_iap" {

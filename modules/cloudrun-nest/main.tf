@@ -213,6 +213,14 @@ resource "google_cloud_run_service" "backend" {
           name  = "MAIL_CLIENT_PORT"
           value = var.mail_client_port
         }
+        env {
+          name  = "SENTRY_DSN"
+          value = var.sentry_dsn
+        }
+        env {
+          name  = "SENTRY_ENVIRONMENT"
+          value = var.sentry_environment
+        }
       }
     }
   }

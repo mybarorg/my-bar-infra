@@ -187,3 +187,15 @@ variable "app_debug" {
   type        = bool
   default     = false
 }
+
+variable "sentry_dsn" {
+  description = "Sentry DSN for error tracking"
+  type        = string
+  default     = ""
+}
+
+variable "sentry_environment" {
+  description = "Sentry environment name"
+  type        = string
+  default     = "dev"
+}

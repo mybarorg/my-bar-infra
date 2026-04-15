@@ -14,6 +14,9 @@ redis_tls_enabled = false
 qr_code_method    = "sha256"
 app_url           = "https://api-dev.my-bar.fr"
 app_debug         = false
+#Sentry
+sentry_dsn         = "https://o4511224244797440.ingest.de.sentry.io/4511224246829136"
+sentry_environment = "development"
 
 # Auth
 auth_jwt_token_expires_in           = "15m"
