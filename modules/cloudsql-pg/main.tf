@@ -4,10 +4,16 @@ resource "google_sql_database_instance" "instance" {
   region           = var.region
 
   settings {
-    tier = var.tier
+    tier              = var.tier
+    availability_type = var.availability_type
+
+    backup_configuration {
+      enabled                        = var.backup_enabled
+      point_in_time_recovery_enabled = var.point_in_time_recovery_enabled
+    }
   }
-  
-  deletion_protection = false # For dev environments, set to true for prod
+
+  deletion_protection = var.deletion_protection
 }
 
 resource "google_sql_database" "database" {

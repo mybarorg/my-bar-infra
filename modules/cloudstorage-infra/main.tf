@@ -12,6 +12,11 @@ resource "google_storage_bucket" "terraform_state" {
   lifecycle {
     prevent_destroy = true
   }
+
+  labels = {
+    environment = "shared"
+    managed_by  = "terraform"
+  }
 }
 
 output "tfstate_bucket_name" {

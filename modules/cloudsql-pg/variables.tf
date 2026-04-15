@@ -17,6 +17,30 @@ variable "tier" {
   default     = "db-f1-micro"
 }
 
+variable "availability_type" {
+  type        = string
+  description = "Cloud SQL availability type."
+  default     = "ZONAL"
+}
+
+variable "backup_enabled" {
+  type        = bool
+  description = "Enable automated backups."
+  default     = true
+}
+
+variable "point_in_time_recovery_enabled" {
+  type        = bool
+  description = "Enable point-in-time recovery."
+  default     = false
+}
+
+variable "deletion_protection" {
+  type        = bool
+  description = "Protect instance from accidental deletion."
+  default     = false
+}
+
 variable "db_name" {
   type = string
 }
