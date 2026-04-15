@@ -168,15 +168,15 @@ variable "vpn_cidr_ranges" {
 
 variable "qr_code_method" {
   description = "méthode de chiffrement du qr code"
-  type = string
+  type        = string
 }
 
 variable "app_url" {
   description = "backend url"
-  type = string
+  type        = string
 }
 
 variable "app_debug" {
   description = "backend app debug status"
-  type = bool
+  type        = bool
 }
