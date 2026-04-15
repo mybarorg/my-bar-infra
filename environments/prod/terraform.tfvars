@@ -39,6 +39,6 @@ mail_client_port   = ""
 api_domain      = "api.my-bar.fr"
 vpn_cidr_ranges = ["35.210.225.204/32"]
 
-qr_code_method=  "sha256"
-app_url = "https://api.my-bar.fr"
-app_debug = false
+qr_code_method = "sha256"
+app_url        = "https://api.my-bar.fr"
+app_debug      = false
