@@ -70,6 +70,9 @@ module "cloudrun_backend" {
   mail_default_email        = var.mail_default_email
   mail_default_name         = var.mail_default_name
   mail_client_port          = var.mail_client_port
+  qr_code_method            = var.qr_code_method
+  app_url                   = var.app_url
+  app_debug                 = var.app_debug
 }
 
 module "lb_iap" {

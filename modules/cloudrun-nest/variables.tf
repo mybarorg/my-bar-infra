@@ -200,3 +200,20 @@ variable "ingress_mode" {
   default     = "all"
 }
 
+variable "qr_code_method" {
+  description = "Méthode de chiffrement du qr code"
+  type        = string
+  default     = "sha256"
+}
+
+variable "app_url" {
+  description = "Url du backend nestJS"
+  type = string
+}
+
+variable "app_debug" {
+  description = "variable d'environnement d'activation du debugging"
+  type = bool
+  default = false
+}
+

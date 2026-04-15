@@ -165,3 +165,18 @@ variable "vpn_cidr_ranges" {
   description = "CIDRs des IPs de sortie VPN autorisées sur les routes /admin"
   type        = list(string)
 }
+
+variable "qr_code_method" {
+  description = "méthode de chiffrement du qr code"
+  type = string
+}
+
+variable "app_url" {
+  description = "backend url"
+  type = string
+}
+
+variable "app_debug" {
+  description = "backend app debug status"
+  type = bool
+}
