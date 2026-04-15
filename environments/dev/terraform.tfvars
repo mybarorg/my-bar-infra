@@ -11,9 +11,9 @@ db_password_rotation_version = 1
 redis_host        = "redis-18300.c304.europe-west1-2.gce.cloud.redislabs.com"
 redis_port        = "18300"
 redis_tls_enabled = false
-qr_code_method=  "sha256"
-app_url = "https://api-dev.my-bar.fr"
-app_debug = false
+qr_code_method    = "sha256"
+app_url           = "https://api-dev.my-bar.fr"
+app_debug         = false
 
 # Auth
 auth_jwt_token_expires_in           = "15m"
