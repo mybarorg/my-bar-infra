@@ -11,6 +11,7 @@ concurrency:
 jobs:
   plan:
     name: Plan ${{ matrix.environment }}
+
     runs-on: ubuntu-latest
     strategy:
       matrix:
