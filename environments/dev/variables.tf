@@ -155,13 +155,6 @@ variable "mail_default_name" {
   type        = string
 }
 
-variable "mail_password" {
-  description = "SMTP password"
-  type        = string
-  sensitive   = true
-  default     = ""
-}
-
 variable "mail_client_port" {
   description = "Mail client web UI port (e.g. Mailhog in dev)"
   type        = string
