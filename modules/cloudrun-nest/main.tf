@@ -13,6 +13,7 @@ resource "google_cloud_run_service" "backend" {
     metadata {
       annotations = {
         "run.googleapis.com/cloudsql-instances" = var.cloudsql_instance_connection_name
+        "run.googleapis.com/ingress"            = var.ingress_mode
       }
     }
     spec {
@@ -263,4 +264,9 @@ resource "google_cloud_run_service_iam_member" "authorized_invoker" {
 output "cloud_run_url" {
   value       = google_cloud_run_service.backend.status[0].url
   description = "Public URL of the backend Cloud Run service"
+}
+
+output "service_name" {
+  value       = google_cloud_run_service.backend.name
+  description = "Name of the backend Cloud Run service"
 }

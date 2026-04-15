@@ -155,3 +155,13 @@ variable "mail_client_port" {
   type        = string
   default     = ""
 }
+
+variable "api_domain" {
+  description = "Domaine personnalisé pour l'API backend"
+  type        = string
+}
+
+variable "vpn_cidr_ranges" {
+  description = "CIDRs des IPs de sortie VPN autorisées sur les routes /admin"
+  type        = list(string)
+}

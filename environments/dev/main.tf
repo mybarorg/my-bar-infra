@@ -56,6 +56,7 @@ module "cloudrun_backend" {
   runtime_service_account_email       = google_service_account.backend_runtime.email
   allow_unauthenticated               = var.allow_public_backend
   invoker_members                     = var.backend_invoker_members
+  ingress_mode                        = "internal-and-cloud-load-balancing"
   storage_bucket_member_map = {
     backend_runtime = "serviceAccount:${google_service_account.backend_runtime.email}"
   }
@@ -69,6 +70,16 @@ module "cloudrun_backend" {
   mail_default_email        = var.mail_default_email
   mail_default_name         = var.mail_default_name
   mail_client_port          = var.mail_client_port
+}
+
+module "lb_iap" {
+  source                 = "../../modules/lb-iap"
+  project_id             = var.project_id
+  region                 = var.region
+  env                    = "dev"
+  cloud_run_service_name = module.cloudrun_backend.service_name
+  api_domain             = var.api_domain
+  vpn_cidr_ranges        = var.vpn_cidr_ranges
 }
 
 resource "google_storage_bucket" "attachments" {
