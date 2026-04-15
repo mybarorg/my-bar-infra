@@ -34,10 +34,14 @@ resource "google_compute_url_map" "backend" {
 
 # Certificat SSL managé Google (provisionné automatiquement)
 resource "google_compute_managed_ssl_certificate" "backend" {
-  name = "my-bar-backend-cert-${var.env}"
+  name = "my-bar-backend-cert-${var.env}-${substr(md5(var.api_domain), 0, 6)}"
 
   managed {
     domains = [var.api_domain]
+  }
+
+  lifecycle {
+    create_before_destroy = true
   }
 }
 
