@@ -25,7 +25,6 @@ allow_public_backend                = true
 allow_public_attachments_read       = false
 backend_invoker_members             = []
 
-# Mail (TODO: update with real SMTP provider values)
 mail_host          = "smtp.example.com"
 mail_port          = "587"
 mail_user          = ""
@@ -39,3 +38,7 @@ mail_client_port   = ""
 # Load Balancer & Cloud Armor
 api_domain      = "api.my-bar.fr"
 vpn_cidr_ranges = ["35.210.225.204/32"]
+
+qr_code_method=  "sha256"
+app_url = "https://api.my-bar.fr"
+app_debug = false

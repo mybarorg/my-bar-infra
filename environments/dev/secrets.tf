@@ -112,7 +112,6 @@ resource "random_password" "mail_password" {
 
 resource "google_secret_manager_secret_version" "mail_password" {
   secret      = google_secret_manager_secret.mail_password.id
-  secret_data = random_password.mail_password.result
 }
 
 resource "google_secret_manager_secret_version" "db_password" {
