@@ -3,6 +3,10 @@ name: Terraform Plan
 on:
   pull_request:
     branches: [main]
+    paths:
+      - "bootstrap/**"
+      - "environments/**"
+      - "modules/**"
 
 concurrency:
   group: terraform-plan-${{ github.event.pull_request.number }}
