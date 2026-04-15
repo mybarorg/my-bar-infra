@@ -1,8 +1,6 @@
 name: Terraform Apply
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       environment:
@@ -22,7 +20,7 @@ concurrency:
 jobs:
   apply-dev:
     name: Apply dev
-    if: ${{ github.event_name == 'push' || inputs.environment == 'dev' || inputs.environment == 'all' }}
+    if: ${{ inputs.environment == 'dev' || inputs.environment == 'all' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -55,7 +53,7 @@ jobs:
     name: Apply prod
     if: |
       always() &&
-      (github.event_name == 'push' || inputs.environment == 'prod' || inputs.environment == 'all') &&
+      (inputs.environment == 'prod' || inputs.environment == 'all') &&
       (needs.apply-dev.result == 'success' || needs.apply-dev.result == 'skipped')
     needs: [apply-dev]
     runs-on: ubuntu-latest
