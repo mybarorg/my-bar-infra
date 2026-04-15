@@ -20,6 +20,22 @@ module "cloudstorage_terraform_state" {
   region     = var.region
 }
 
+locals {
+  terraform_sa = "serviceAccount:${var.terraform_sa_email}"
+}
+
+resource "google_project_iam_member" "terraform_compute_admin" {
+  project = var.project_id
+  role    = "roles/compute.admin"
+  member  = local.terraform_sa
+}
+
+resource "google_project_iam_member" "terraform_security_admin" {
+  project = var.project_id
+  role    = "roles/compute.securityAdmin"
+  member  = local.terraform_sa
+}
+
 output "tfstate_bucket_name" {
   value       = module.cloudstorage_terraform_state.tfstate_bucket_name
   description = "Terraform state bucket name."
