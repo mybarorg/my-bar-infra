@@ -20,3 +20,9 @@ variable "allow_unauthenticated" {
   type        = bool
   default     = true
 }
+
+variable "frontend_domain" {
+  description = "Nom de domaine personnalisé pour le frontend (ex: my-bar.fr). Laisser vide pour ne pas configurer de domain mapping."
+  type        = string
+  default     = ""
+}

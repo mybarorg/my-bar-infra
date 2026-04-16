@@ -42,6 +42,9 @@ mail_require_tls   = true
 mail_default_name  = "No Reply"
 mail_default_email = "mybar.app.contact@gmail.com"
 
+# Domain mapping frontend
+frontend_domain = "dev.my-bar.fr"
+
 # Load Balancer & Cloud Armor
 api_domain      = "api-dev.my-bar.fr"
 vpn_cidr_ranges = ["35.210.225.204/32"]

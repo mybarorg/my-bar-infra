@@ -10,6 +10,7 @@ module "cloudrun_react" {
   service_name          = "my-bar-frontend-prod"
   image_name            = var.image_name
   allow_unauthenticated = var.allow_public_frontend
+  frontend_domain       = var.frontend_domain
 }
 
 module "database" {

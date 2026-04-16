@@ -62,7 +62,27 @@ resource "google_cloud_run_service_iam_member" "public_invoker" {
   member   = "allUsers"
 }
 
+# Domain mapping pour nom de domaine personnalisé
+resource "google_cloud_run_domain_mapping" "frontend" {
+  count    = var.frontend_domain != "" ? 1 : 0
+  location = var.region
+  name     = var.frontend_domain
+
+  metadata {
+    namespace = var.project_id
+  }
+
+  spec {
+    route_name = google_cloud_run_service.frontend.name
+  }
+}
+
 output "cloud_run_url" {
   value       = google_cloud_run_service.frontend.status[0].url
   description = "URL publique du service Cloud Run"
+}
+
+output "domain_mapping_dns_records" {
+  value       = var.frontend_domain != "" ? google_cloud_run_domain_mapping.frontend[0].status[0].resource_records : []
+  description = "Enregistrements DNS à configurer chez le registrar"
 }
