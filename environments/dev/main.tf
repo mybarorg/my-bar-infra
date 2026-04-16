@@ -77,6 +77,15 @@ module "cloudrun_backend" {
   sentry_environment        = var.sentry_environment
 }
 
+module "lb_frontend" {
+  source                 = "../../modules/lb-frontend"
+  project_id             = var.project_id
+  region                 = var.region
+  env                    = "dev"
+  cloud_run_service_name = "my-bar-frontend-dev"
+  frontend_domain        = var.frontend_domain
+}
+
 module "lb_iap" {
   source                 = "../../modules/lb-iap"
   project_id             = var.project_id
