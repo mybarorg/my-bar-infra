@@ -166,12 +166,6 @@ variable "api_domain" {
   type        = string
 }
 
-variable "frontend_domain" {
-  description = "Nom de domaine personnalisé pour le frontend"
-  type        = string
-  default     = ""
-}
-
 variable "vpn_cidr_ranges" {
   description = "CIDRs des IPs de sortie VPN autorisées sur les routes /admin"
   type        = list(string)
