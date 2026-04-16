@@ -15,7 +15,7 @@ qr_code_method    = "sha256"
 app_url           = "https://api-dev.my-bar.fr"
 app_debug         = false
 #Sentry
-sentry_dsn         = "https://o4511224244797440.ingest.de.sentry.io/4511224246829136"
+sentry_dsn         = "https://1ff922194eeccf6f04343966e4161aba@o4511224244797440.ingest.de.sentry.io/4511224246829136"
 sentry_environment = "development"
 
 # Auth
@@ -23,7 +23,7 @@ auth_jwt_token_expires_in           = "15m"
 auth_refresh_token_expires_in       = "7d"
 auth_forgot_token_expires_in        = "1h"
 auth_confirm_email_token_expires_in = "1h"
-app_cors_origin                     = "https://my-bar-frontend-dev-479729038685.europe-west1.run.app,http://localhost:5173"
+app_cors_origin                     = "https://dev.my-bar.fr,http://localhost:5173"
 google_client_id                    = "479729038685-1vabc27ugk365ec5fsmls2n3odua59ii.apps.googleusercontent.com"
 allow_public_frontend               = true
 allow_public_backend                = true
@@ -41,6 +41,9 @@ mail_secure        = true
 mail_require_tls   = true
 mail_default_name  = "No Reply"
 mail_default_email = "mybar.app.contact@gmail.com"
+
+# Load Balancer
+frontend_domain = "dev.my-bar.fr"
 
 # Load Balancer & Cloud Armor
 api_domain      = "api-dev.my-bar.fr"
