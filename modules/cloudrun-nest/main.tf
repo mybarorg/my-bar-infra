@@ -221,6 +221,18 @@ resource "google_cloud_run_service" "backend" {
           name  = "SENTRY_ENVIRONMENT"
           value = var.sentry_environment
         }
+        env {
+          name  = "QR_CODE_METHOD"
+          value = var.qr_code_method
+        }
+        env {
+          name  = "APP_URL"
+          value = var.app_url
+        }
+        env {
+          name  = "APP_DEBUG"
+          value = var.app_debug
+        }
       }
     }
   }
