@@ -152,6 +152,10 @@ resource "google_cloud_run_service" "backend" {
           value = var.storage_bucket_name
         }
         env {
+          name  = "GCP_APK_BUCKET"
+          value = var.apk_bucket_name
+        }
+        env {
           name  = "GCP_PROJECT_ID"
           value = var.project_id
         }

@@ -103,6 +103,12 @@ variable "storage_bucket_name" {
   type = string
 }
 
+variable "apk_bucket_name" {
+  description = "GCS bucket name for Android APK builds. Empty disables the env var."
+  type        = string
+  default     = ""
+}
+
 variable "app_cors_origin" {
   description = "CORS origin"
   type        = string
