@@ -51,6 +51,7 @@ module "cloudrun_backend" {
   admin_session_secret_name           = google_secret_manager_secret.admin_session_secret.secret_id
   admin_cookie_password_name          = google_secret_manager_secret.admin_cookie_password.secret_id
   storage_bucket_name                 = google_storage_bucket.attachments.name
+  apk_bucket_name                     = google_storage_bucket.apk_builds.name
   app_cors_origin                     = var.app_cors_origin
   google_client_id                    = var.google_client_id
   runtime_service_account_email       = google_service_account.backend_runtime.email
