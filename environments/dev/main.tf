@@ -111,6 +111,14 @@ resource "google_storage_bucket" "attachments" {
   }
 }
 
+resource "google_storage_bucket" "apk_builds" {
+  name          = "mybar-apk-builds"
+  location      = var.region
+  force_destroy = true
+
+  uniform_bucket_level_access = true
+}
+
 resource "google_project_iam_member" "backend_cloudsql_client" {
   project = var.project_id
   role    = "roles/cloudsql.client"
