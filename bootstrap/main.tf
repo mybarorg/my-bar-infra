@@ -36,7 +36,19 @@ resource "google_project_iam_member" "terraform_security_admin" {
   member  = local.terraform_sa
 }
 
+resource "google_artifact_registry_repository" "mobile_repo" {
+  location      = var.region
+  repository_id = "my-bar-mobile"
+  description   = "Shared Docker repository for mobile deployment images (dev + prod)"
+  format        = "DOCKER"
+}
+
 output "tfstate_bucket_name" {
   value       = module.cloudstorage_terraform_state.tfstate_bucket_name
   description = "Terraform state bucket name."
+}
+
+output "mobile_artifact_registry_repository" {
+  value       = google_artifact_registry_repository.mobile_repo.name
+  description = "Full name of the shared mobile Artifact Registry repository."
 }
