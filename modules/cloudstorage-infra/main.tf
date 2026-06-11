@@ -22,6 +22,13 @@ resource "google_kms_crypto_key" "tfstate" {
   }
 }
 
+# Le SA Terraform/CI gère le keyring et la clé (lecture au refresh + administration)
+resource "google_kms_key_ring_iam_member" "terraform_sa_admin" {
+  key_ring_id = google_kms_key_ring.tfstate.id
+  role        = "roles/cloudkms.admin"
+  member      = "serviceAccount:${var.terraform_sa_email}"
+}
+
 # Agent de service GCS du projet (doit pouvoir chiffrer/déchiffrer avec la clé)
 data "google_storage_project_service_account" "gcs" {
   project = var.project_id
