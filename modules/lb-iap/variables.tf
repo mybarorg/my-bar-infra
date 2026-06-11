@@ -24,3 +24,9 @@ variable "vpn_cidr_ranges" {
   description = "CIDRs des IPs de sortie VPN autorisées sur les routes /admin"
   type        = list(string)
 }
+
+variable "waf_preview" {
+  description = "Si true, les règles OWASP (SQLi/XSS) sont en mode preview (loggées, non bloquantes)."
+  type        = bool
+  default     = true
+}

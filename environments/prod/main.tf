@@ -10,6 +10,12 @@ module "cloudrun_react" {
   service_name          = "my-bar-frontend-prod"
   image_name            = var.image_name
   allow_unauthenticated = var.allow_public_frontend
+  min_instances         = var.frontend_min_instances
+  max_instances         = var.frontend_max_instances
+  cpu_limit             = var.frontend_cpu_limit
+  memory_limit          = var.frontend_memory_limit
+
+  depends_on = [google_project_service.required]
 }
 
 module "database" {
@@ -17,13 +23,22 @@ module "database" {
   project_id                     = var.project_id
   region                         = var.region
   instance_name                  = "my-bar-db-instance-prod"
+  tier                           = var.db_tier
   db_name                        = var.db_name
   db_user                        = var.db_user
   db_password                    = random_password.db_password.result
   deletion_protection            = true
-  availability_type              = "REGIONAL"
+  availability_type              = "ZONAL"
   backup_enabled                 = true
   point_in_time_recovery_enabled = true
+  ipv4_enabled                   = false
+  private_network                = google_compute_network.prod_private.id
+  ssl_mode                       = "ENCRYPTED_ONLY"
+
+  depends_on = [
+    google_project_service.required,
+    google_service_networking_connection.private_services,
+  ]
 }
 
 module "cloudrun_backend" {
@@ -33,13 +48,16 @@ module "cloudrun_backend" {
   service_name                        = "my-bar-backend-prod"
   image_name                          = var.backend_image_name
   cloudsql_instance_connection_name   = module.database.instance_connection_name
+  cloudsql_private_ip                 = module.database.private_ip_address
+  db_ssl_enabled                      = true
+  db_reject_unauthorized              = false
   db_name                             = module.database.db_name
   db_user                             = module.database.db_user
   db_password_secret_name             = google_secret_manager_secret.db_password.secret_id
-  redis_host                          = var.redis_host
-  redis_port                          = var.redis_port
+  redis_host                          = google_redis_instance.backend_cache.host
+  redis_port                          = tostring(google_redis_instance.backend_cache.port)
   redis_password_secret_name          = google_secret_manager_secret.redis_password.secret_id
-  redis_tls_enabled                   = var.redis_tls_enabled
+  redis_tls_enabled                   = true
   auth_jwt_secret_name                = google_secret_manager_secret.auth_jwt_secret.secret_id
   auth_jwt_token_expires_in           = var.auth_jwt_token_expires_in
   auth_refresh_secret_name            = google_secret_manager_secret.auth_refresh_secret.secret_id
@@ -54,6 +72,13 @@ module "cloudrun_backend" {
   app_cors_origin                     = var.app_cors_origin
   google_client_id                    = var.google_client_id
   runtime_service_account_email       = google_service_account.backend_runtime.email
+  vpc_network_name                    = google_compute_network.prod_private.name
+  vpc_subnetwork_name                 = google_compute_subnetwork.prod_private.name
+  vpc_egress_setting                  = "private-ranges-only"
+  min_instances                       = var.backend_min_instances
+  max_instances                       = var.backend_max_instances
+  cpu_limit                           = var.backend_cpu_limit
+  memory_limit                        = var.backend_memory_limit
   allow_unauthenticated               = var.allow_public_backend
   invoker_members                     = var.backend_invoker_members
   ingress_mode                        = "internal-and-cloud-load-balancing"
@@ -75,6 +100,18 @@ module "cloudrun_backend" {
   app_debug                 = var.app_debug
   sentry_dsn                = var.sentry_dsn
   sentry_environment        = var.sentry_environment
+
+  depends_on = [
+    google_project_service.required,
+    google_secret_manager_secret_version.db_password,
+    google_secret_manager_secret_version.redis_password,
+    google_secret_manager_secret_version.auth_jwt_secret,
+    google_secret_manager_secret_version.auth_refresh_secret,
+    google_secret_manager_secret_version.auth_forgot_secret,
+    google_secret_manager_secret_version.auth_confirm_email_secret,
+    google_secret_manager_secret_version.admin_session_secret,
+    google_secret_manager_secret_version.admin_cookie_password,
+  ]
 }
 
 module "lb_frontend" {
@@ -84,6 +121,10 @@ module "lb_frontend" {
   env                    = "prod"
   cloud_run_service_name = "my-bar-frontend-prod"
   frontend_domain        = var.frontend_domain
+  waf_preview            = var.waf_preview
+  enable_cdn             = var.enable_cdn
+
+  depends_on = [google_project_service.required]
 }
 
 module "lb_iap" {
@@ -94,6 +135,9 @@ module "lb_iap" {
   cloud_run_service_name = module.cloudrun_backend.service_name
   api_domain             = var.api_domain
   vpn_cidr_ranges        = var.vpn_cidr_ranges
+  waf_preview            = var.waf_preview
+
+  depends_on = [google_project_service.required]
 }
 
 resource "google_storage_bucket" "attachments" {
@@ -104,17 +148,22 @@ resource "google_storage_bucket" "attachments" {
   uniform_bucket_level_access = true
 
   cors {
-    origin          = ["*"]
+    origin          = ["https://${var.frontend_domain}"]
     method          = ["GET", "HEAD", "PUT", "POST", "DELETE"]
     response_header = ["*"]
     max_age_seconds = 3600
   }
+
+  depends_on = [google_project_service.required]
 }
 
-resource "google_project_iam_member" "backend_cloudsql_client" {
-  project = var.project_id
-  role    = "roles/cloudsql.client"
-  member  = "serviceAccount:${google_service_account.backend_runtime.email}"
+# Connexion à Cloud SQL en IP privée (TCP + mot de passe) : ni le connecteur Cloud SQL
+# (roles/cloudsql.client) ni l'auth IAM base (roles/cloudsql.instanceUser) ne sont requis.
+
+resource "google_service_account_iam_member" "deployer_act_as_backend_runtime" {
+  service_account_id = google_service_account.backend_runtime.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${var.deployer_service_account_email}"
 }
 
 resource "google_storage_bucket_iam_member" "public_read" {

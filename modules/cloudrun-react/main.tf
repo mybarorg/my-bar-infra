@@ -10,11 +10,23 @@ resource "google_cloud_run_service" "frontend" {
   location = var.region
 
   template {
+    metadata {
+      annotations = {
+        "autoscaling.knative.dev/minScale" = tostring(var.min_instances)
+        "autoscaling.knative.dev/maxScale" = tostring(var.max_instances)
+      }
+    }
     spec {
       containers {
         image = var.image_name
         ports {
           container_port = 80
+        }
+        resources {
+          limits = {
+            cpu    = var.cpu_limit
+            memory = var.memory_limit
+          }
         }
         env {
           name  = "VITE_APP_NAME"
@@ -47,6 +59,7 @@ resource "google_cloud_run_service" "frontend" {
 
   lifecycle {
     ignore_changes = [
+      template[0].spec[0].containers[0].image,
       template[0].metadata[0].annotations["run.googleapis.com/client-name"],
       template[0].metadata[0].annotations["run.googleapis.com/client-version"]
     ]

@@ -5,16 +5,39 @@ resource "google_artifact_registry_repository" "nest_repo" {
   format        = "DOCKER"
 }
 
+locals {
+  # Connexion à Cloud SQL : IP privée directe via VPC egress (prod) sinon socket Unix
+  # via le proxy intégré (dev). On n'active jamais les deux chemins simultanément.
+  use_private_db = var.cloudsql_private_ip != ""
+
+  cloud_run_annotations = merge(
+    {
+      "run.googleapis.com/ingress"       = var.ingress_mode
+      "autoscaling.knative.dev/minScale" = tostring(var.min_instances)
+      "autoscaling.knative.dev/maxScale" = tostring(var.max_instances)
+    },
+    local.use_private_db ? {} : {
+      "run.googleapis.com/cloudsql-instances" = var.cloudsql_instance_connection_name
+    },
+    var.vpc_network_name != "" && var.vpc_subnetwork_name != "" ? {
+      "run.googleapis.com/network-interfaces" = jsonencode([
+        {
+          network    = var.vpc_network_name
+          subnetwork = var.vpc_subnetwork_name
+        }
+      ])
+      "run.googleapis.com/vpc-access-egress" = var.vpc_egress_setting
+    } : {}
+  )
+}
+
 resource "google_cloud_run_service" "backend" {
   name     = var.service_name
   location = var.region
 
   template {
     metadata {
-      annotations = {
-        "run.googleapis.com/cloudsql-instances" = var.cloudsql_instance_connection_name
-        "run.googleapis.com/ingress"            = var.ingress_mode
-      }
+      annotations = local.cloud_run_annotations
     }
     spec {
       service_account_name = var.runtime_service_account_email
@@ -23,9 +46,15 @@ resource "google_cloud_run_service" "backend" {
         ports {
           container_port = 3000
         }
+        resources {
+          limits = {
+            cpu    = var.cpu_limit
+            memory = var.memory_limit
+          }
+        }
         env {
-          name  = "DATABASE_HOST" # Usually socket path for Cloud SQL
-          value = "/cloudsql/${var.cloudsql_instance_connection_name}"
+          name  = "DATABASE_HOST"
+          value = local.use_private_db ? var.cloudsql_private_ip : "/cloudsql/${var.cloudsql_instance_connection_name}"
         }
         env {
           name  = "DATABASE_PORT"
@@ -51,6 +80,16 @@ resource "google_cloud_run_service" "backend" {
         env {
           name  = "DATABASE_TYPE"
           value = "postgres"
+        }
+        # Connexion TLS à Postgres. Requis en IP privée directe (Cloud SQL ENCRYPTED_ONLY).
+        # reject_unauthorized=false => mode "require" (pas de vérif du certif, l'hôte étant une IP).
+        env {
+          name  = "DATABASE_SSL_ENABLED"
+          value = tostring(var.db_ssl_enabled)
+        }
+        env {
+          name  = "DATABASE_REJECT_UNAUTHORIZED"
+          value = tostring(var.db_reject_unauthorized)
         }
         env {
           name  = "REDIS_HOST"
@@ -248,6 +287,7 @@ resource "google_cloud_run_service" "backend" {
 
   lifecycle {
     ignore_changes = [
+      template[0].spec[0].containers[0].image,
       template[0].metadata[0].annotations["run.googleapis.com/client-name"],
       template[0].metadata[0].annotations["run.googleapis.com/client-version"]
     ]
