@@ -21,6 +21,12 @@ resource "google_compute_backend_service" "backend" {
   load_balancing_scheme = "EXTERNAL_MANAGED"
   security_policy       = module.armor.security_policy_id
 
+  # Logs de requêtes du LB -> indispensable pour voir les matches Cloud Armor (OWASP en preview)
+  log_config {
+    enable      = true
+    sample_rate = var.log_sample_rate
+  }
+
   backend {
     group = google_compute_region_network_endpoint_group.backend_neg.id
   }
