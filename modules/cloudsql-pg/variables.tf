@@ -41,6 +41,24 @@ variable "deletion_protection" {
   default     = false
 }
 
+variable "ipv4_enabled" {
+  type        = bool
+  description = "Whether the instance exposes a public IPv4 address."
+  default     = true
+}
+
+variable "private_network" {
+  type        = string
+  description = "Self link of the VPC network used for private IP. Required when ipv4_enabled is false."
+  default     = ""
+}
+
+variable "ssl_mode" {
+  type        = string
+  description = "Cloud SQL SSL enforcement mode."
+  default     = "ALLOW_UNENCRYPTED_AND_ENCRYPTED"
+}
+
 variable "db_name" {
   type = string
 }

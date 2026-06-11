@@ -63,11 +63,6 @@ resource "random_password" "db_password" {
   }
 }
 
-resource "random_password" "redis_password" {
-  length  = 32
-  special = true
-}
-
 resource "random_password" "auth_jwt_secret" {
   length  = 48
   special = true
@@ -105,15 +100,6 @@ resource "google_secret_manager_secret" "mail_password" {
   }
 }
 
-resource "random_password" "mail_password" {
-  length  = 32
-  special = false
-}
-
-resource "google_secret_manager_secret_version" "mail_password" {
-  secret = google_secret_manager_secret.mail_password.id
-}
-
 resource "google_secret_manager_secret_version" "db_password" {
   secret      = google_secret_manager_secret.db_password.id
   secret_data = random_password.db_password.result
@@ -121,7 +107,7 @@ resource "google_secret_manager_secret_version" "db_password" {
 
 resource "google_secret_manager_secret_version" "redis_password" {
   secret      = google_secret_manager_secret.redis_password.id
-  secret_data = random_password.redis_password.result
+  secret_data = google_redis_instance.backend_cache.auth_string
 }
 
 resource "google_secret_manager_secret_version" "auth_jwt_secret" {

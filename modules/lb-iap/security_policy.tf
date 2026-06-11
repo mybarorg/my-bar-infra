@@ -4,41 +4,45 @@ locals {
   ])
 }
 
-resource "google_compute_security_policy" "admin_vpn_only" {
-  name = "admin-vpn-only-${var.env}"
-  type = "CLOUD_ARMOR"
+module "armor" {
+  source      = "../cloud-armor"
+  name        = "admin-vpn-only-${var.env}"
+  waf_preview = var.waf_preview
 
-  rule {
-    priority    = 1000
-    action      = "allow"
-    description = "Autoriser les IPs VPN sur les routes /admin"
-    match {
-      expr {
-        expression = "request.path.matches('/admin.*') && (${local.vpn_ip_check})"
+  custom_rules = [
+    {
+      priority    = 1000
+      action      = "allow"
+      description = "Autoriser les IPs VPN sur les routes /admin"
+      expression  = "request.path.matches('/admin.*') && (${local.vpn_ip_check})"
+    },
+    {
+      priority    = 2000
+      action      = "deny(403)"
+      description = "Bloquer l'accès /admin depuis les IPs hors VPN"
+      expression  = "request.path.matches('/admin.*')"
+    },
+    {
+      priority    = 3000
+      action      = "rate_based_ban"
+      description = "Rate limiting anti brute-force sur /auth"
+      expression  = "request.path.matches('/auth.*')"
+      rate_limit = {
+        conform_action         = "allow"
+        exceed_action          = "deny(429)"
+        enforce_on_key         = "IP"
+        threshold_count        = 20
+        threshold_interval     = 60
+        ban_duration_sec       = 600
+        ban_threshold_count    = 40
+        ban_threshold_interval = 120
       }
     }
-  }
+  ]
+}
 
-  rule {
-    priority    = 2000
-    action      = "deny(403)"
-    description = "Bloquer l'accès /admin depuis les IPs hors VPN"
-    match {
-      expr {
-        expression = "request.path.matches('/admin.*')"
-      }
-    }
-  }
-
-  rule {
-    priority    = 2147483647
-    action      = "allow"
-    description = "Règle par défaut : autoriser tout le reste"
-    match {
-      versioned_expr = "SRC_IPS_V1"
-      config {
-        src_ip_ranges = ["*"]
-      }
-    }
-  }
+# Préserve l'état existant : la politique était définie en propre dans ce module
+moved {
+  from = google_compute_security_policy.admin_vpn_only
+  to   = module.armor.google_compute_security_policy.this
 }

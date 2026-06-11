@@ -124,6 +124,66 @@ variable "runtime_service_account_email" {
   type        = string
 }
 
+variable "cloudsql_private_ip" {
+  description = "IP privée de Cloud SQL. Si renseignée, le backend s'y connecte directement en TCP via le VPC egress et le socket Cloud SQL n'est pas monté. Vide => connexion par socket Unix (proxy intégré)."
+  type        = string
+  default     = ""
+}
+
+variable "db_ssl_enabled" {
+  description = "Active le TLS Postgres côté app (DATABASE_SSL_ENABLED). Requis en connexion IP privée directe vers une instance ENCRYPTED_ONLY. Inutile via le socket/proxy."
+  type        = bool
+  default     = false
+}
+
+variable "db_reject_unauthorized" {
+  description = "Si true, l'app vérifie le certificat serveur Postgres. À laisser false en IP privée (l'hôte est une IP => verify-full impossible), équivalent au mode sslmode=require."
+  type        = bool
+  default     = false
+}
+
+variable "vpc_network_name" {
+  description = "Optional VPC network name used for Direct VPC egress."
+  type        = string
+  default     = ""
+}
+
+variable "vpc_subnetwork_name" {
+  description = "Optional VPC subnetwork name used for Direct VPC egress."
+  type        = string
+  default     = ""
+}
+
+variable "vpc_egress_setting" {
+  description = "Cloud Run VPC egress setting when Direct VPC egress is enabled."
+  type        = string
+  default     = "private-ranges-only"
+}
+
+variable "min_instances" {
+  description = "Minimum number of Cloud Run instances kept warm."
+  type        = number
+  default     = 0
+}
+
+variable "max_instances" {
+  description = "Maximum number of Cloud Run instances the service can scale to."
+  type        = number
+  default     = 100
+}
+
+variable "cpu_limit" {
+  description = "CPU limit per Cloud Run instance (e.g. \"1000m\", \"2\")."
+  type        = string
+  default     = "1000m"
+}
+
+variable "memory_limit" {
+  description = "Memory limit per Cloud Run instance (e.g. \"512Mi\", \"1Gi\")."
+  type        = string
+  default     = "512Mi"
+}
+
 variable "allow_unauthenticated" {
   description = "Whether to allow unauthenticated public access."
   type        = bool
@@ -214,13 +274,13 @@ variable "qr_code_method" {
 
 variable "app_url" {
   description = "Url du backend nestJS"
-  type = string
+  type        = string
 }
 
 variable "app_debug" {
   description = "variable d'environnement d'activation du debugging"
-  type = bool
-  default = false
+  type        = bool
+  default     = false
 }
 
 variable "sentry_dsn" {
@@ -233,4 +293,3 @@ variable "sentry_environment" {
   description = "Sentry environment name (e.g. dev, prod)"
   type        = string
 }
-
