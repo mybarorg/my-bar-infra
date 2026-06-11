@@ -8,7 +8,7 @@ Procédure de déploiement de l'environnement de production MyBar.
 
 Un `terraform apply` direct **échoue** à cause de deux dépendances circulaires — d'où un déploiement **en deux phases** :
 
-1. **Images Artifact Registry** — les dépôts (`nest_repo`, `react_repo`) sont créés par Terraform, mais les services Cloud Run échouent si l'image `:latest` n'existe pas à leur création. Créer les dépôts → pousser les images → créer les services.
+1. **Images Artifact Registry** — le dépôt backend (`nest_repo`) est créé par le `prod apply`, mais les services Cloud Run échouent si l'image `:latest` n'existe pas à leur création. Créer les dépôts → pousser les images → créer les services. Le dépôt frontend (`my-bar-frontend`) est désormais **partagé (build once, deploy everywhere)** et provisionné par le **bootstrap**, pas par le `prod apply`.
 2. **Version du secret mail** — le conteneur `mail-password-prod` est créé par le `prod apply`, mais le backend (même apply) référence sa version `latest`. Sans version préalable, la révision Cloud Run ne démarre pas. Créer le conteneur → ajouter la version → créer le backend.
 
 ## Pré-requis à vérifier avant de commencer
@@ -35,7 +35,6 @@ cd environments/prod
 terraform apply \
   -target=google_project_service.required \
   -target=module.cloudrun_backend.google_artifact_registry_repository.nest_repo \
-  -target=module.cloudrun_react.google_artifact_registry_repository.react_repo \
   -target=google_secret_manager_secret.mail_password
 ```
 
@@ -43,7 +42,8 @@ terraform apply \
 
 ```bash
 # 1) Déclencher les CI applicatives backend + frontend pour builder/pousser :latest vers
-#    europe-west1-docker.pkg.dev/mybar-472412/my-bar-{backend,frontend}-prod
+#    backend : europe-west1-docker.pkg.dev/mybar-472412/my-bar-backend-prod
+#    frontend (partagé) : europe-west1-docker.pkg.dev/mybar-472412/my-bar-frontend
 
 # 2) Ajouter le mot de passe Gmail (App Password) — jamais dans le state/tfvars
 printf '%s' 'LE_GMAIL_APP_PASSWORD' \

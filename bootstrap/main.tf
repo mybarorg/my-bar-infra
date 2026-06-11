@@ -44,6 +44,13 @@ resource "google_artifact_registry_repository" "mobile_repo" {
   format        = "DOCKER"
 }
 
+resource "google_artifact_registry_repository" "frontend_repo" {
+  location      = var.region
+  repository_id = "my-bar-frontend"
+  description   = "Shared Docker repository for the React frontend (build once, deploy everywhere)"
+  format        = "DOCKER"
+}
+
 output "tfstate_bucket_name" {
   value       = module.cloudstorage_terraform_state.tfstate_bucket_name
   description = "Terraform state bucket name."
@@ -52,4 +59,9 @@ output "tfstate_bucket_name" {
 output "mobile_artifact_registry_repository" {
   value       = google_artifact_registry_repository.mobile_repo.name
   description = "Full name of the shared mobile Artifact Registry repository."
+}
+
+output "frontend_artifact_registry_repository" {
+  value       = google_artifact_registry_repository.frontend_repo.name
+  description = "Full name of the shared frontend Artifact Registry repository."
 }
