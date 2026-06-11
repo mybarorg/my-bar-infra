@@ -39,7 +39,8 @@ jobs:
       - name: Google Auth
         uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.GCP_CREDENTIALS }}
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SA_TERRAFORM_DEV }}
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
