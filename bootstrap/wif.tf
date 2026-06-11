@@ -137,7 +137,10 @@ resource "google_service_account_iam_member" "wif_terraform_prod" {
 
 # Deployer DEV : déploiements dev depuis frontend + backend
 resource "google_service_account_iam_member" "wif_deployer_dev" {
-  for_each           = toset([local.principal_repo.frontend, local.principal_repo.backend])
+  for_each = {
+    frontend = local.principal_repo.frontend
+    backend  = local.principal_repo.backend
+  }
   service_account_id = "projects/${var.project_id}/serviceAccounts/${var.deployer_sa_email}"
   role               = "roles/iam.workloadIdentityUser"
   member             = each.value
@@ -145,7 +148,10 @@ resource "google_service_account_iam_member" "wif_deployer_dev" {
 
 # Deployer PROD : déploiements prod depuis frontend + backend (env GitHub "production")
 resource "google_service_account_iam_member" "wif_deployer_prod" {
-  for_each           = toset([local.principal_prod.frontend, local.principal_prod.backend])
+  for_each = {
+    frontend = local.principal_prod.frontend
+    backend  = local.principal_prod.backend
+  }
   service_account_id = google_service_account.deployer_prod.name
   role               = "roles/iam.workloadIdentityUser"
   member             = each.value
