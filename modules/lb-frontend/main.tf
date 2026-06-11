@@ -22,6 +22,12 @@ resource "google_compute_backend_service" "frontend" {
   security_policy       = module.armor.security_policy_id
   enable_cdn            = var.enable_cdn
 
+  # Logs de requêtes du LB -> indispensable pour voir les matches Cloud Armor (OWASP en preview)
+  log_config {
+    enable      = true
+    sample_rate = var.log_sample_rate
+  }
+
   dynamic "cdn_policy" {
     for_each = var.enable_cdn ? [1] : []
     content {

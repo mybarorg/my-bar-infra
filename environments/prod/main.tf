@@ -123,6 +123,7 @@ module "lb_frontend" {
   frontend_domain        = var.frontend_domain
   waf_preview            = var.waf_preview
   enable_cdn             = var.enable_cdn
+  log_sample_rate        = 0.1
 
   depends_on = [google_project_service.required]
 }
@@ -136,6 +137,7 @@ module "lb_iap" {
   api_domain             = var.api_domain
   vpn_cidr_ranges        = var.vpn_cidr_ranges
   waf_preview            = var.waf_preview
+  log_sample_rate        = 0.1
 
   depends_on = [google_project_service.required]
 }

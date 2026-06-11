@@ -30,3 +30,9 @@ variable "waf_preview" {
   type        = bool
   default     = true
 }
+
+variable "log_sample_rate" {
+  description = "Taux d'échantillonnage des logs de requêtes du LB (et donc des matches Cloud Armor). 1.0 = 100% (utile pour observer OWASP en preview), à baisser en prod pour le volume/coût."
+  type        = number
+  default     = 1.0
+}
