@@ -319,6 +319,10 @@ resource "google_cloud_run_v2_service" "backend" {
       template[0].containers[0].image,
       template[0].annotations,
       template[0].labels,
+      # Posés par `gcloud run deploy` (CI) -> on les ignore pour des plans propres.
+      client,
+      client_version,
+      scaling,
     ]
   }
 }
