@@ -140,6 +140,10 @@ jobs:
     if: ${{ inputs.mode == 'apply' }}
     name: Apply ${{ inputs.tf_dir }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # commentaire de commit post-apply
+      id-token: write
+      actions: read
     # `environment` : requis pour prod (sub OIDC environment:production -> WIF
     # principal_prod) ; pour dev/bootstrap c'est surtout un enregistrement de
     # déploiement (pas de gate en Free, SA en principalSet).
@@ -178,4 +182,32 @@ jobs:
         run: terraform init -input=false -lockfile=readonly
 
       - name: Terraform Apply (plan sauvegardé)
+        id: apply
         run: terraform apply -input=false tfplan
+
+      - name: Notification post-apply (Job Summary + commentaire de commit)
+        if: always()
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const ok = '${{ steps.apply.outcome }}' === 'success';
+            const icon = ok ? '✅' : '❌';
+            const title = `${icon} Terraform apply ${ok ? 'réussi' : 'échoué'} — \`${{ inputs.tf_dir }}\` (env: ${{ inputs.env_key }})`;
+            const runUrl = `${process.env.GITHUB_SERVER_URL}/${{ github.repository }}/actions/runs/${{ github.run_id }}`;
+            const lines = [
+              `- Commit : \`${{ github.sha }}\``,
+              `- Plan appliqué : run \`${{ inputs.plan_run_id }}\``,
+              `- Déclenché par : @${{ github.actor }}`,
+              `- [Voir le run](${runUrl})`,
+            ].join('\n');
+            await core.summary.addHeading(title, 2).addRaw('\n' + lines).write();
+            try {
+              await github.rest.repos.createCommitComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                commit_sha: context.sha,
+                body: `${title}\n\n${lines}`,
+              });
+            } catch (e) {
+              core.warning(`Commentaire de commit non posté: ${e.message}`);
+            }

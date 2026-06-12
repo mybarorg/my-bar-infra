@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write # commentaire de commit post-apply (notification)
   id-token: write
   actions: read
 
