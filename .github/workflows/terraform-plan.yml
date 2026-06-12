@@ -34,10 +34,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
 
       - name: Google Auth
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
         with:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
           # SA read-only dédié au plan (least privilege) : aucun droit d'écriture.
@@ -45,7 +45,7 @@ jobs:
           service_account: ${{ vars.WIF_SA_PLAN }}
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
         with:
           terraform_wrapper: false
 
@@ -62,7 +62,7 @@ jobs:
       - name: Terraform Security Scan (Trivy)
         # tfsec est déprécié (fusionné dans Trivy). Scan IaC des misconfigs ;
         # gate bloquant sur HIGH/CRITICAL (ajustable via `severity`).
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
           scan-type: config
           scan-ref: environments/${{ matrix.environment }}
@@ -86,7 +86,7 @@ jobs:
           [ "$ec" = "1" ] && exit 1 || exit 0
 
       - name: Post Plan to PR
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         if: always()
         env:
           PLAN_PATH: ${{ github.workspace }}/environments/${{ matrix.environment }}/plan.txt
@@ -110,3 +110,25 @@ jobs:
             } else {
               await github.rest.issues.createComment({ owner, repo, issue_number, body });
             }
+
+  tflint:
+    name: TFLint
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@6e87008f9dd1fe3e34e66aca6c97b4a69f72a7f4 # v4
+        with:
+          tflint_version: v0.53.0
+
+      - name: TFLint (récursif)
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # quota de téléchargement des plugins
+          TFLINT_CONFIG_FILE: ${{ github.workspace }}/.tflint.hcl
+        run: |
+          tflint --init
+          tflint --recursive --format compact

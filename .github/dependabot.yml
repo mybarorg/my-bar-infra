@@ -1,0 +1,22 @@
+version: 2
+updates:
+  # Bump des actions épinglées au SHA (Dependabot met à jour le SHA + le commentaire de version).
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  # Bump des providers Terraform + lockfiles committés.
+  - package-ecosystem: terraform
+    directories:
+      - "/bootstrap"
+      - "/environments/dev"
+      - "/environments/prod"
+    schedule:
+      interval: weekly
+    groups:
+      terraform-providers:
+        patterns: ["*"]
