@@ -36,6 +36,10 @@ resource "google_cloud_run_v2_service" "frontend" {
     ignore_changes = [
       template,
       traffic,
+      # Posés par `gcloud run deploy` (CI) -> on les ignore pour des plans propres.
+      client,
+      client_version,
+      scaling,
     ]
   }
 }
