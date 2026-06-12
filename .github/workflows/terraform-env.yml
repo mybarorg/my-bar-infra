@@ -79,7 +79,9 @@ jobs:
           terraform_wrapper: false
 
       - name: Terraform Init
-        run: terraform init -input=false
+        # -lockfile=readonly : échoue si .terraform.lock.hcl (committé) ne couvre
+        # pas les providers -> builds reproductibles, pas de résolution surprise.
+        run: terraform init -input=false -lockfile=readonly
 
       - name: Terraform Validate
         run: terraform validate
@@ -126,12 +128,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: tfplan-${{ inputs.env_key }}
-          # Lockfile embarqué pour que l'apply réinstalle les mêmes versions de
-          # provider que le plan (sinon `apply tfplan` refuse).
+          # Le lockfile est désormais committé (checkout) -> plus besoin de
+          # l'embarquer ; plan et apply utilisent le même commit, donc le même.
           path: |
             ${{ inputs.tf_dir }}/tfplan
             ${{ inputs.tf_dir }}/tfplan.exitcode
-            ${{ inputs.tf_dir }}/.terraform.lock.hcl
           retention-days: 5
           if-no-files-found: error
 
@@ -172,7 +173,9 @@ jobs:
           terraform_wrapper: false
 
       - name: Terraform Init
-        run: terraform init -input=false
+        # -lockfile=readonly : échoue si .terraform.lock.hcl (committé) ne couvre
+        # pas les providers -> builds reproductibles, pas de résolution surprise.
+        run: terraform init -input=false -lockfile=readonly
 
       - name: Terraform Apply (plan sauvegardé)
         run: terraform apply -input=false tfplan
