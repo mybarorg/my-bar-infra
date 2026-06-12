@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       environment:
-        description: "Environment to apply"
+        description: "Environment to apply (doit correspondre au scope du plan)"
         required: true
         default: dev
         type: choice
@@ -13,115 +13,56 @@ on:
           - dev
           - prod
           - all
+      plan_run_id:
+        description: "Run ID du dispatch 'Terraform Plan' à appliquer"
+        required: true
+        type: string
 
 concurrency:
   group: terraform-apply
   cancel-in-progress: false
 
+permissions:
+  contents: read
+  id-token: write
+  actions: read
+
 jobs:
-  apply-bootstrap:
-    name: Apply bootstrap
+  bootstrap:
     if: ${{ inputs.environment == 'bootstrap' || inputs.environment == 'all' }}
-    runs-on: ubuntu-latest
-    environment: production
-    permissions:
-      contents: read
-      id-token: write
+    uses: ./.github/workflows/terraform-env.yml
+    with:
+      tf_dir: bootstrap
+      env_key: bootstrap
+      mode: apply
+      apply_sa_var: WIF_SA_TERRAFORM_DEV
+      plan_run_id: ${{ inputs.plan_run_id }}
 
-    defaults:
-      run:
-        shell: bash
-        working-directory: bootstrap
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Google Auth
-        uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
-          service_account: ${{ vars.WIF_SA_TERRAFORM_DEV }}
-
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
-
-      - name: Terraform Init
-        run: terraform init -input=false
-
-      - name: Terraform Apply
-        run: terraform apply -input=false -auto-approve
-
-  apply-dev:
-    name: Apply dev
+  dev:
     if: |
       always() &&
       (inputs.environment == 'dev' || inputs.environment == 'all') &&
-      (needs.apply-bootstrap.result == 'success' || needs.apply-bootstrap.result == 'skipped')
-    needs: [apply-bootstrap]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
+      (needs.bootstrap.result == 'success' || needs.bootstrap.result == 'skipped')
+    needs: [bootstrap]
+    uses: ./.github/workflows/terraform-env.yml
+    with:
+      tf_dir: environments/dev
+      env_key: dev
+      mode: apply
+      apply_sa_var: WIF_SA_TERRAFORM_DEV
+      plan_run_id: ${{ inputs.plan_run_id }}
 
-    defaults:
-      run:
-        shell: bash
-        working-directory: environments/dev
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Google Auth
-        uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
-          service_account: ${{ vars.WIF_SA_TERRAFORM_DEV }}
-
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
-
-      - name: Terraform Init
-        run: terraform init -input=false
-
-      - name: Terraform Apply
-        run: terraform apply -input=false -auto-approve
-
-  apply-prod:
-    name: Apply prod
+  prod:
     if: |
       always() &&
       (inputs.environment == 'prod' || inputs.environment == 'all') &&
-      (needs.apply-bootstrap.result == 'success' || needs.apply-bootstrap.result == 'skipped') &&
-      (needs.apply-dev.result == 'success' || needs.apply-dev.result == 'skipped')
-    needs: [apply-bootstrap, apply-dev]
-    runs-on: ubuntu-latest
-    environment: production
-    permissions:
-      contents: read
-      id-token: write
-
-    defaults:
-      run:
-        shell: bash
-        working-directory: environments/prod
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Google Auth
-        uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
-          service_account: ${{ vars.WIF_SA_TERRAFORM_PROD }}
-
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
-
-      - name: Terraform Init
-        run: terraform init -input=false
-
-      - name: Terraform Apply
-        run: terraform apply -input=false -auto-approve
+      (needs.bootstrap.result == 'success' || needs.bootstrap.result == 'skipped') &&
+      (needs.dev.result == 'success' || needs.dev.result == 'skipped')
+    needs: [bootstrap, dev]
+    uses: ./.github/workflows/terraform-env.yml
+    with:
+      tf_dir: environments/prod
+      env_key: prod
+      mode: apply
+      apply_sa_var: WIF_SA_TERRAFORM_PROD
+      plan_run_id: ${{ inputs.plan_run_id }}
