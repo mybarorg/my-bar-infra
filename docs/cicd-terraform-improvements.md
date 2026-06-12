@@ -131,14 +131,15 @@ révisions). Résolu en migrant vers `google_cloud_run_v2_service` (noms de rév
 
 | # | Item | Sévérité | Statut |
 |---|---|---|---|
-| 1 | Lockfiles + `-lockfile=readonly` (§3) | 🟡 | en cours |
-| 2 | tfsec → Trivy (§3) | 🟠 | en cours |
-| 3 | Commentaire PR sticky (§3) | 🟠 | en cours |
-| 4 | SHA-pin actions + Dependabot (§3) | 🟡 | à faire |
-| 5 | TFLint + pre-commit (§3) | 🟡 | à faire |
-| 6 | Infracost (§5) | 🟡 | à faire |
-| 7 | Notifications post-apply (§4) | 🟡 | à faire |
-| 8 | Cadrer `actAs` / serviceAccountUser (§1.4) | 🟡 | à faire |
+| 1 | Lockfiles + `-lockfile=readonly` (§3) | 🟡 | ✅ fait |
+| 2 | tfsec → Trivy (§3) | 🟠 | ✅ fait |
+| 3 | Commentaire PR sticky (§3) | 🟠 | ✅ fait |
+| 4 | SHA-pin actions + Dependabot (§3) | 🟡 | ✅ fait |
+| 5 | TFLint + pre-commit (§3) | 🟡 | ✅ fait |
+| 6 | Infracost (§5) | 🟡 | ⏸️ différé |
+| 7 | Notifications post-apply (§4) | 🟡 | ✅ fait |
+| 8 | Cadrer `actAs` / serviceAccountUser (§1.4) | 🟡 | dev ✅ / prod ⏳ |
+| 9 | Réconcilier rôles SA reality↔code (cf. Notes) | 🟡 | à faire |
 
 > Contrainte projet : **apply uniquement via la CI** (jamais en local — backend GCS
 > partagé, le drift casserait les plans de PR).
@@ -151,3 +152,24 @@ révisions). Résolu en migrant vers `google_cloud_run_v2_service` (noms de rév
   (required reviewers/wait timer) ; d'où le dispatch manuel en 2 temps.
 - Partage de responsabilités Cloud Run : **front** = CI possède le déploiement ;
   **back** = infra possède la config, CI pousse l'image.
+
+### Nettoyages SA restants (reality vs code)
+
+État §1.4 :
+- **dev** ✅ : plus aucun `serviceAccountUser` projet (`ci-terraform-dev` retiré ;
+  `github-actions-deployer` ne l'avait pas). Tout passe par les `actAs` scopés
+  (`backend_runtime` / `frontend_runtime`). PR câblage Phase 2 encore à merger.
+- **prod** ⏳ : retirer `serviceAccountUser` de `ci-terraform-prod` +
+  `github-actions-deployer-prod` (gcloud), et de `deployer_prod_sa_roles`
+  (`bootstrap/variables.tf`), une fois prod en ligne + Phase 1 prod appliquée.
+
+Over-grants **hors-code** repérés dans le dump IAM projet (à réconcilier : soit
+codifier le rôle s'il est légitime, soit le retirer) — objectif :
+`terraform_env_sa_roles` == réalité.
+- `ci-terraform-dev` : `roles/iam.securityAdmin` (puissant : gestion IAM/rôles),
+  `roles/monitoring.editor` (redondant avec `monitoring.admin`), `roles/logging.logWriter`.
+- `github-actions-deployer` : `roles/runtimeconfig.admin`, `roles/storage.objectUser`.
+- **SA compute par défaut** (`…-compute@developer.gserviceaccount.com`) : `roles/editor`
+  (défaut Google). Front et back ne l'utilisent plus (runtime SAs dédiés) → candidat
+  à restreindre. ⚠️ vérifier d'abord qui l'utilise (Cloud Build, autres services).
+- Comptes humains en `roles/owner` / `editor` : hors périmètre CI/CD, mais à auditer.
