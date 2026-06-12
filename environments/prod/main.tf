@@ -12,16 +12,17 @@ resource "google_service_account" "frontend_runtime" {
 }
 
 module "cloudrun_react" {
-  source                = "../../modules/cloudrun-react"
-  project_id            = var.project_id
-  region                = var.region
-  service_name          = "my-bar-frontend-prod"
-  image_name            = var.image_name
-  allow_unauthenticated = var.allow_public_frontend
-  min_instances         = var.frontend_min_instances
-  max_instances         = var.frontend_max_instances
-  cpu_limit             = var.frontend_cpu_limit
-  memory_limit          = var.frontend_memory_limit
+  source                        = "../../modules/cloudrun-react"
+  project_id                    = var.project_id
+  region                        = var.region
+  service_name                  = "my-bar-frontend-prod"
+  image_name                    = var.image_name
+  runtime_service_account_email = google_service_account.frontend_runtime.email
+  allow_unauthenticated         = var.allow_public_frontend
+  min_instances                 = var.frontend_min_instances
+  max_instances                 = var.frontend_max_instances
+  cpu_limit                     = var.frontend_cpu_limit
+  memory_limit                  = var.frontend_memory_limit
 
   depends_on = [google_project_service.required]
 }
