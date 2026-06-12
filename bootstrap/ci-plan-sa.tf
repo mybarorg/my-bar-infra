@@ -6,11 +6,18 @@
 # configuration de provider, modules tiers). Ce SA n'a donc AUCUN droit
 # d'écriture :
 #   - roles/viewer (projet)         : lecture des ressources pour le refresh
-#   - roles/iam.securityReviewer    : lecture des policies IAM (`*.getIamPolicy`)
-#     requise pour rafraîchir les ressources `*_iam_member` (viewer ne couvre pas
-#     storage/secretmanager/kms/iam.getIamPolicy). Read-only.
+#   - rôle custom tfPlanIamReader   : lecture des policies IAM (`*.getIamPolicy`)
+#     requise pour rafraîchir les ressources `*_iam_member`. roles/viewer comme
+#     roles/iam.securityReviewer ne couvrent PAS storage.buckets.getIamPolicy ;
+#     ce rôle custom liste exactement les getIamPolicy nécessaires (read-only).
 #   - roles/storage.objectViewer    : lecture seule du state distant (bucket GCS)
 #
+# Le rôle custom tfPlanIamReader est géré HORS Terraform (créé une fois via
+# `gcloud iam roles create`, cf. docs) : on évite ainsi de donner roles/roleAdmin
+# aux SA de la CI. Terraform ne fait que le RÉFÉRENCER dans le binding ci-dessous.
+# Permissions : storage.buckets / secretmanager.secrets / iam.serviceAccounts /
+# cloudkms.cryptoKeys / cloudkms.keyRings / run.services / resourcemanager.projects
+# .getIamPolicy
 # =============================================================================
 
 resource "google_service_account" "ci_tf_plan" {
@@ -25,10 +32,11 @@ resource "google_project_iam_member" "ci_tf_plan_viewer" {
   member  = "serviceAccount:${google_service_account.ci_tf_plan.email}"
 }
 
-# Lecture des policies IAM pour le refresh des ressources *_iam_member
-resource "google_project_iam_member" "ci_tf_plan_security_reviewer" {
+# Lecture des policies IAM pour le refresh des ressources *_iam_member.
+# Référence le rôle custom tfPlanIamReader (créé hors Terraform, cf. en-tête).
+resource "google_project_iam_member" "ci_tf_plan_iam_reader" {
   project = var.project_id
-  role    = "roles/iam.securityReviewer"
+  role    = "projects/${var.project_id}/roles/tfPlanIamReader"
   member  = "serviceAccount:${google_service_account.ci_tf_plan.email}"
 }
 
