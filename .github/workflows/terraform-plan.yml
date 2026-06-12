@@ -46,6 +46,8 @@ jobs:
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
 
       - name: Terraform Init
         run: terraform init -input=false
@@ -71,9 +73,10 @@ jobs:
           # code (set +e) et on n'échoue QUE sur erreur — des changements en PR
           # sont le cas normal.
           set +e
-          terraform plan -input=false -lock=false -detailed-exitcode -no-color -out=tfplan 2>&1 | tee plan.txt
-          ec=${PIPESTATUS[0]}
+          terraform plan -input=false -lock=false -detailed-exitcode -no-color -out=tfplan > plan.txt 2>&1
+          ec=$?
           set -e
+          cat plan.txt
           echo "exitcode=$ec" >> "$GITHUB_OUTPUT"
           [ "$ec" = "1" ] && exit 1 || exit 0
 
