@@ -50,16 +50,46 @@ variable "github_environment_prod" {
   default     = "production"
 }
 
-variable "terraform_prod_sa_roles" {
-  description = "Rôles projet du SA Terraform prod. À aligner sur ceux du SA dev existant."
+variable "github_environment_bootstrap" {
+  description = "Nom de l'environnement GitHub utilisé pour les applies bootstrap (claim assertion.environment)."
+  type        = string
+  default     = "bootstrap"
+}
+
+
+variable "terraform_env_sa_roles" {
+  description = "Rôles projet des SA Terraform dev et prod (alignés, sans roles/editor)."
   type        = list(string)
   default = [
-    "roles/editor",
+    "roles/run.admin",
+    "roles/cloudsql.admin",
+    "roles/redis.admin",
+    "roles/secretmanager.admin",
+    "roles/storage.admin",
     "roles/compute.admin",
     "roles/compute.securityAdmin",
-    "roles/resourcemanager.projectIamAdmin",
-    "roles/secretmanager.admin",
+    "roles/monitoring.admin",
+    "roles/logging.configWriter",
+    "roles/serviceusage.serviceUsageAdmin",
+    "roles/servicenetworking.networksAdmin",
     "roles/iam.serviceAccountAdmin",
+    "roles/resourcemanager.projectIamAdmin",
+  ]
+}
+
+# Rôles granulaires du SA Terraform bootstrap (WIF pool, IAM projet, state, KMS,
+# Artifact Registry). Périmètre le plus privilégié -> isolé sur son propre SA.
+variable "terraform_bootstrap_sa_roles" {
+  description = "Rôles projet du SA Terraform bootstrap (sans roles/editor)."
+  type        = list(string)
+  default = [
+    "roles/iam.workloadIdentityPoolAdmin",
+    "roles/iam.serviceAccountAdmin",
+    "roles/resourcemanager.projectIamAdmin",
+    "roles/serviceusage.serviceUsageAdmin",
+    "roles/artifactregistry.admin",
+    "roles/cloudkms.admin",
+    "roles/storage.admin",
   ]
 }
 

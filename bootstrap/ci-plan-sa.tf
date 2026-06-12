@@ -5,8 +5,11 @@
 # relu. `init`/`plan` peuvent exécuter du code arbitraire (data sources externes,
 # configuration de provider, modules tiers). Ce SA n'a donc AUCUN droit
 # d'écriture :
-#   - roles/viewer (projet)      : lecture des ressources pour le refresh du plan
-#   - roles/storage.objectViewer : lecture seule du state distant (bucket GCS)
+#   - roles/viewer (projet)         : lecture des ressources pour le refresh
+#   - roles/iam.securityReviewer    : lecture des policies IAM (`*.getIamPolicy`)
+#     requise pour rafraîchir les ressources `*_iam_member` (viewer ne couvre pas
+#     storage/secretmanager/kms/iam.getIamPolicy). Read-only.
+#   - roles/storage.objectViewer    : lecture seule du state distant (bucket GCS)
 #
 # =============================================================================
 
@@ -19,6 +22,13 @@ resource "google_service_account" "ci_tf_plan" {
 resource "google_project_iam_member" "ci_tf_plan_viewer" {
   project = var.project_id
   role    = "roles/viewer"
+  member  = "serviceAccount:${google_service_account.ci_tf_plan.email}"
+}
+
+# Lecture des policies IAM pour le refresh des ressources *_iam_member
+resource "google_project_iam_member" "ci_tf_plan_security_reviewer" {
+  project = var.project_id
+  role    = "roles/iam.securityReviewer"
   member  = "serviceAccount:${google_service_account.ci_tf_plan.email}"
 }
 
