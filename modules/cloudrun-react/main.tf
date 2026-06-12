@@ -1,74 +1,56 @@
-resource "google_cloud_run_service" "frontend" {
+resource "google_cloud_run_v2_service" "frontend" {
   name     = var.service_name
   location = var.region
 
+  # v2 bloque la suppression par défaut. dev : false (recreate toléré) ;
+  # prod pourra passer true via la variable.
+  deletion_protection = var.deletion_protection
+
   template {
-    metadata {
-      annotations = {
-        "autoscaling.knative.dev/minScale" = tostring(var.min_instances)
-        "autoscaling.knative.dev/maxScale" = tostring(var.max_instances)
-      }
+    scaling {
+      min_instance_count = var.min_instances
+      max_instance_count = var.max_instances
     }
-    spec {
-      containers {
-        image = var.image_name
-        ports {
-          container_port = 80
-        }
-        resources {
-          limits = {
-            cpu    = var.cpu_limit
-            memory = var.memory_limit
-          }
-        }
-        env {
-          name  = "VITE_APP_NAME"
-          value = "My Bar"
-        }
-        env {
-          name  = "VITE_BASE_URL"
-          value = "/"
-        }
-        env {
-          name  = "VITE_USE_HASH_ROUTE"
-          value = "false"
-        }
-        env {
-          name  = "VITE_DEFAULT_LANGUAGE"
-          value = "fr"
-        }
-        env {
-          name  = "VITE_FALLBACK_LANGUAGE"
-          value = "fr"
+    containers {
+      image = var.image_name
+      ports {
+        container_port = 80
+      }
+      resources {
+        limits = {
+          cpu    = var.cpu_limit
+          memory = var.memory_limit
         }
       }
     }
   }
 
-  traffic {
-    percent         = 100
-    latest_revision = true
-  }
-
+  # Le service frontend est déployé par la CI du repo frontend (image, env,
+  # révisions, canary, trafic). L'infra ne possède que l'existence du service +
+  # l'IAM + le LB. On ignore donc tout le `template` et le `traffic` : le bloc
+  # ci-dessus ne sert qu'à la 1re création (placeholder).
+  #
+  # En v2, les noms de révision sont gérés automatiquement par Cloud Run -> plus
+  # de 409 "revision already exists", contrairement à la v1.
   lifecycle {
     ignore_changes = [
-      template[0].spec[0].containers[0].image,
-      template[0].metadata[0].annotations["run.googleapis.com/client-name"],
-      template[0].metadata[0].annotations["run.googleapis.com/client-version"]
+      template,
+      traffic,
     ]
   }
 }
 
-# Permet l'accès public
-resource "google_cloud_run_service_iam_member" "public_invoker" {
+# Accès public (allUsers invoker)
+resource "google_cloud_run_v2_service_iam_member" "public_invoker" {
   count    = var.allow_unauthenticated ? 1 : 0
-  service  = google_cloud_run_service.frontend.name
+  project  = var.project_id
   location = var.region
+  name     = google_cloud_run_v2_service.frontend.name
   role     = "roles/run.invoker"
   member   = "allUsers"
 }
 
 output "cloud_run_url" {
-  value       = google_cloud_run_service.frontend.status[0].url
+  value       = google_cloud_run_v2_service.frontend.uri
   description = "URL publique du service Cloud Run"
 }
