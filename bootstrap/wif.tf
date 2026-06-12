@@ -25,14 +25,9 @@ resource "google_project_service" "iamcredentials" {
   disable_on_destroy = false
 }
 
-# Le SA Terraform (dev) exécute le bootstrap et crée le pool -> rôle d'admin WIF
-resource "google_project_iam_member" "terraform_wif_pool_admin" {
-  project = var.project_id
-  role    = "roles/iam.workloadIdentityPoolAdmin"
-  member  = local.terraform_sa
-}
-
 # --- Pool + provider OIDC ---
+# NB: l'admin du pool est porté par le SA bootstrap (ci-terraform-bootstrap,
+# roles/iam.workloadIdentityPoolAdmin dans sa liste de rôles), plus par dev.
 resource "google_iam_workload_identity_pool" "github" {
   workload_identity_pool_id = "github-actions"
   display_name              = "GitHub Actions"
@@ -41,7 +36,6 @@ resource "google_iam_workload_identity_pool" "github" {
   depends_on = [
     google_project_service.sts,
     google_project_service.iamcredentials,
-    google_project_iam_member.terraform_wif_pool_admin,
   ]
 }
 

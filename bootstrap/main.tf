@@ -15,10 +15,9 @@ provider "google" {
 }
 
 module "cloudstorage_terraform_state" {
-  source             = "../modules/cloudstorage-infra"
-  project_id         = var.project_id
-  region             = var.region
-  terraform_sa_email = var.terraform_sa_email
+  source     = "../modules/cloudstorage-infra"
+  project_id = var.project_id
+  region     = var.region
 }
 
 locals {
