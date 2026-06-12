@@ -160,6 +160,12 @@ variable "vpc_egress_setting" {
   default     = "private-ranges-only"
 }
 
+variable "deletion_protection" {
+  description = "Protection contre la suppression du service (true conseillé en prod)."
+  type        = bool
+  default     = false
+}
+
 variable "min_instances" {
   description = "Minimum number of Cloud Run instances kept warm."
   type        = number
