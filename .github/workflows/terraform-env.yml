@@ -75,6 +75,8 @@ jobs:
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
 
       - name: Terraform Init
         run: terraform init -input=false
@@ -85,13 +87,14 @@ jobs:
       - name: Terraform Plan
         run: |
           # -lock=false : le SA de plan est read-only (cf. terraform-plan.yml).
-          # -detailed-exitcode : 0=no-op, 2=changements, 1=erreur. On capture le
-          # code sans planter (set +e), on l'embarque dans l'artifact pour que
-          # l'apply puisse skipper un no-op, et on échoue uniquement sur erreur.
+          # -detailed-exitcode : 0=no-op, 2=changements, 1=erreur. Capturé via $?
+          # (sans pipe, wrapper désactivé) pour l'AFFICHAGE du statut uniquement —
+          # l'apply applique toujours le tfplan, il ne dépend plus de ce code.
           set +e
-          terraform plan -input=false -lock=false -detailed-exitcode -no-color -out=tfplan | tee plan.txt
-          ec=${PIPESTATUS[0]}
+          terraform plan -input=false -lock=false -detailed-exitcode -no-color -out=tfplan > plan.txt 2>&1
+          ec=$?
           set -e
+          cat plan.txt
           echo "$ec" > tfplan.exitcode
           case "$ec" in
             0) echo "::notice::Plan sans changement (no-op)." ;;
@@ -157,12 +160,6 @@ jobs:
           run-id: ${{ inputs.plan_run_id }}
           github-token: ${{ github.token }}
 
-      - name: Lire le résultat du plan
-        id: planmeta
-        # Défaut 2 (apply) si le marqueur manque : appliquer un plan est sûr,
-        # skipper à tort des changements ne le serait pas.
-        run: echo "exitcode=$(cat tfplan.exitcode 2>/dev/null || echo 2)" >> "$GITHUB_OUTPUT"
-
       - name: Google Auth (SA write d'apply)
         uses: google-github-actions/auth@v2
         with:
@@ -171,15 +168,11 @@ jobs:
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
 
       - name: Terraform Init
         run: terraform init -input=false
 
       - name: Terraform Apply (plan sauvegardé)
-        # Applique EXACTEMENT le plan relu ; échoue si le state a bougé entre-temps.
-        if: ${{ steps.planmeta.outputs.exitcode == '2' }}
         run: terraform apply -input=false tfplan
-
-      - name: Plan sans changement
-        if: ${{ steps.planmeta.outputs.exitcode == '0' }}
-        run: echo "Plan no-op (exit 0) — rien à appliquer."
