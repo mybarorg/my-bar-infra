@@ -22,12 +22,6 @@ resource "google_kms_crypto_key" "tfstate" {
   }
 }
 
-# Le SA Terraform/CI gère le keyring et la clé (lecture au refresh + administration)
-resource "google_kms_key_ring_iam_member" "terraform_sa_admin" {
-  key_ring_id = google_kms_key_ring.tfstate.id
-  role        = "roles/cloudkms.admin"
-  member      = "serviceAccount:${var.terraform_sa_email}"
-}
 
 # Agent de service GCS du projet (doit pouvoir chiffrer/déchiffrer avec la clé)
 data "google_storage_project_service_account" "gcs" {
@@ -67,13 +61,6 @@ resource "google_storage_bucket" "terraform_state" {
 
   # L'agent GCS doit avoir accès à la clé avant que le bucket ne l'utilise par défaut
   depends_on = [google_kms_crypto_key_iam_member.gcs_encrypter]
-}
-
-# Accès explicite au state : seul le SA Terraform/CI peut lire/écrire les objets
-resource "google_storage_bucket_iam_member" "terraform_sa_object_admin" {
-  bucket = google_storage_bucket.terraform_state.name
-  role   = "roles/storage.objectAdmin"
-  member = "serviceAccount:${var.terraform_sa_email}"
 }
 
 output "tfstate_bucket_name" {

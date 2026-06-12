@@ -35,7 +35,7 @@ jobs:
       tf_dir: bootstrap
       env_key: bootstrap
       mode: apply
-      apply_sa_var: WIF_SA_TERRAFORM_DEV
+      apply_sa_var: WIF_SA_TERRAFORM_BOOTSTRAP
       plan_run_id: ${{ inputs.plan_run_id }}
 
   dev:
