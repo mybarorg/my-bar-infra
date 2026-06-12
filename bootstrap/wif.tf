@@ -86,6 +86,11 @@ locals {
     frontend = "principal://iam.googleapis.com/${local.wif_pool}/subject/repo:${local.frontend_repo_full}:environment:${var.github_environment_prod}"
     backend  = "principal://iam.googleapis.com/${local.wif_pool}/subject/repo:${local.backend_repo_full}:environment:${var.github_environment_prod}"
   }
+
+  # principal : sujet exact d'un run infra ciblant l'environnement GitHub "bootstrap"
+  principal_bootstrap = {
+    infra = "principal://iam.googleapis.com/${local.wif_pool}/subject/repo:${local.infra_repo_full}:environment:${var.github_environment_bootstrap}"
+  }
 }
 
 # =============================================================================
@@ -104,7 +109,7 @@ resource "google_service_account" "deployer_prod" {
 }
 
 resource "google_project_iam_member" "ci_terraform_prod_roles" {
-  for_each = toset(var.terraform_prod_sa_roles)
+  for_each = toset(var.terraform_env_sa_roles)
   project  = var.project_id
   role     = each.value
   member   = "serviceAccount:${google_service_account.ci_terraform_prod.email}"
