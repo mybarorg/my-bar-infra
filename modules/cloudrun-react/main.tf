@@ -7,6 +7,10 @@ resource "google_cloud_run_v2_service" "frontend" {
   deletion_protection = var.deletion_protection
 
   template {
+    # Runtime SA dédié (§1.4) : l'infra possède l'identité d'exécution du service ;
+    # la CI frontend possède le reste du déploiement (image, scaling, trafic…).
+    service_account = var.runtime_service_account_email
+
     scaling {
       min_instance_count = var.min_instances
       max_instance_count = var.max_instances
@@ -25,16 +29,17 @@ resource "google_cloud_run_v2_service" "frontend" {
     }
   }
 
-  # Le service frontend est déployé par la CI du repo frontend (image, env,
-  # révisions, canary, trafic). L'infra ne possède que l'existence du service +
-  # l'IAM + le LB. On ignore donc tout le `template` et le `traffic` : le bloc
-  # ci-dessus ne sert qu'à la 1re création (placeholder).
-  #
-  # En v2, les noms de révision sont gérés automatiquement par Cloud Run -> plus
-  # de 409 "revision already exists", contrairement à la v1.
+  # Partage de responsabilités : l'infra possède l'existence du service, l'IAM, le
+  # LB et désormais le `template.service_account` (§1.4). La CI frontend possède
+  # le déploiement applicatif (image, scaling, annotations, trafic, canary) -> on
+  # ignore ces champs-là, mais PLUS `service_account` (sinon la CI le réécrirait).
   lifecycle {
     ignore_changes = [
-      template,
+      template[0].containers,
+      template[0].scaling,
+      template[0].annotations,
+      template[0].labels,
+      template[0].revision,
       traffic,
       # Posés par `gcloud run deploy` (CI) -> on les ignore pour des plans propres.
       client,
