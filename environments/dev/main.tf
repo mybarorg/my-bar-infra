@@ -3,6 +3,14 @@ resource "google_service_account" "backend_runtime" {
   display_name = "My Bar Backend Runtime"
 }
 
+# SA runtime dédié au frontend (§1.4) : identité d'exécution propre, sans aucun
+# rôle (front statique = aucun accès GCP). Câblé dans le service en Phase 2 ;
+# permet de scoper l'actAs au lieu d'un serviceAccountUser niveau projet.
+resource "google_service_account" "frontend_runtime" {
+  account_id   = "my-bar-frontend-dev"
+  display_name = "My Bar Frontend Runtime"
+}
+
 module "cloudrun_react" {
   source                = "../../modules/cloudrun-react"
   project_id            = var.project_id
@@ -136,6 +144,29 @@ resource "google_service_account_iam_member" "deployer_act_as_backend_runtime" {
   service_account_id = google_service_account.backend_runtime.name
   role               = "roles/iam.serviceAccountUser"
   member             = "serviceAccount:${var.deployer_service_account_email}"
+}
+
+# §1.4 Phase 1 (additif) — actAs SCOPÉS, en remplacement futur du serviceAccountUser
+# projet (retiré en Phase 2).
+# Déployeur -> runtime frontend (le backend existe déjà ci-dessus).
+resource "google_service_account_iam_member" "deployer_act_as_frontend_runtime" {
+  service_account_id = google_service_account.frontend_runtime.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${var.deployer_service_account_email}"
+}
+
+# SA d'apply (Terraform) -> runtime backend + frontend, pour pouvoir poser
+# template.service_account sans serviceAccountUser projet.
+resource "google_service_account_iam_member" "apply_act_as_backend_runtime" {
+  service_account_id = google_service_account.backend_runtime.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${var.apply_service_account_email}"
+}
+
+resource "google_service_account_iam_member" "apply_act_as_frontend_runtime" {
+  service_account_id = google_service_account.frontend_runtime.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${var.apply_service_account_email}"
 }
 
 resource "google_storage_bucket_iam_member" "public_read" {

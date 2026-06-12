@@ -114,6 +114,11 @@ variable "deployer_service_account_email" {
   type        = string
 }
 
+variable "apply_service_account_email" {
+  description = "Email du SA Terraform d'apply de cet environnement (actAs scopé sur les runtime SAs)."
+  type        = string
+}
+
 variable "mail_host" {
   description = "SMTP host"
   type        = string
