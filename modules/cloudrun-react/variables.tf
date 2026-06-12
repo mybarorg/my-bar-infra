@@ -15,6 +15,11 @@ variable "image_name" {
   type = string
 }
 
+variable "runtime_service_account_email" {
+  description = "SA runtime dédié du service frontend (§1.4). L'infra possède cette identité d'exécution."
+  type        = string
+}
+
 variable "allow_unauthenticated" {
   description = "Whether to allow unauthenticated public access."
   type        = bool

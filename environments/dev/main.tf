@@ -12,12 +12,13 @@ resource "google_service_account" "frontend_runtime" {
 }
 
 module "cloudrun_react" {
-  source                = "../../modules/cloudrun-react"
-  project_id            = var.project_id
-  region                = var.region
-  service_name          = "my-bar-frontend-dev"
-  image_name            = var.image_name
-  allow_unauthenticated = var.allow_public_frontend
+  source                        = "../../modules/cloudrun-react"
+  project_id                    = var.project_id
+  region                        = var.region
+  service_name                  = "my-bar-frontend-dev"
+  image_name                    = var.image_name
+  runtime_service_account_email = google_service_account.frontend_runtime.email
+  allow_unauthenticated         = var.allow_public_frontend
 }
 
 module "database" {
