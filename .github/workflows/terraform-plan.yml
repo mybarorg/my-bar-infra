@@ -40,7 +40,9 @@ jobs:
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
-          service_account: ${{ vars.WIF_SA_TERRAFORM_DEV }}
+          # SA read-only dédié au plan (least privilege) : aucun droit d'écriture.
+          # Voir bootstrap/ci-plan-sa.tf. Partagé dev+prod (matrice).
+          service_account: ${{ vars.WIF_SA_PLAN }}
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
@@ -63,7 +65,9 @@ jobs:
       - name: Terraform Plan
         id: plan
         run: |
-          terraform plan -input=false -no-color -out=tfplan 2>&1 | tee plan.txt
+          # -lock=false : le SA de plan est read-only et ne peut pas écrire
+          # l'objet de lock dans le bucket de state (lecture seule, sans risque).
+          terraform plan -input=false -lock=false -no-color -out=tfplan 2>&1 | tee plan.txt
           echo "exitcode=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
 
       - name: Post Plan to PR
