@@ -67,8 +67,15 @@ jobs:
         run: |
           # -lock=false : le SA de plan est read-only et ne peut pas écrire
           # l'objet de lock dans le bucket de state (lecture seule, sans risque).
-          terraform plan -input=false -lock=false -no-color -out=tfplan 2>&1 | tee plan.txt
-          echo "exitcode=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+          # -detailed-exitcode : 0=no-op, 2=changements, 1=erreur. On capture le
+          # code (set +e) et on n'échoue QUE sur erreur — des changements en PR
+          # sont le cas normal.
+          set +e
+          terraform plan -input=false -lock=false -detailed-exitcode -no-color -out=tfplan 2>&1 | tee plan.txt
+          ec=${PIPESTATUS[0]}
+          set -e
+          echo "exitcode=$ec" >> "$GITHUB_OUTPUT"
+          [ "$ec" = "1" ] && exit 1 || exit 0
 
       - name: Post Plan to PR
         uses: actions/github-script@v7
@@ -80,10 +87,11 @@ jobs:
             const fs = require('fs');
             const plan = fs.readFileSync(process.env.PLAN_PATH, 'utf8');
             const truncated = plan.length > 60000 ? '...(truncated)\n' + plan.slice(-60000) : plan;
-            const status = '${{ steps.plan.outputs.exitcode }}' === '0' ? '✅' : '⚠️';
+            const ec = '${{ steps.plan.outputs.exitcode }}';
+            const status = ec === '0' ? '✅ Aucun changement' : ec === '2' ? '📝 Changements' : '⚠️ Erreur';
             github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
-              body: `### ${status} Plan \`${{ matrix.environment }}\`\n\`\`\`hcl\n${truncated}\n\`\`\``
+              body: `### Plan \`${{ matrix.environment }}\` — ${status}\n\`\`\`hcl\n${truncated}\n\`\`\``
             });

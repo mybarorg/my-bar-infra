@@ -1,0 +1,185 @@
+name: Terraform env (plan | apply)
+
+# =============================================================================
+# Workflow réutilisable : planifie OU applique UN environnement Terraform, en
+# garantissant la parité plan/apply via un dispatch en 2 temps.
+#
+#   mode: plan   -> SA read-only (WIF_SA_PLAN), `terraform plan -out=tfplan`,
+#                   résumé dans le Job Summary, tfplan (+ lockfile) uploadé en
+#                   artifact `tfplan-<env_key>`. Le run_id est affiché : c'est lui
+#                   qu'on reporte dans le dispatch d'apply.
+#
+#   mode: apply  -> SA write, télécharge l'artifact `tfplan-<env_key>` depuis le
+#                   run de plan (input plan_run_id) et exécute
+#                   `terraform apply tfplan` -> applique EXACTEMENT le plan relu.
+#
+# Pourquoi 2 temps : sur repo privé GitHub Free, les "required reviewers" des
+# Environments ne sont pas disponibles. Le gate humain devient donc : un humain
+# relit le plan (run de plan) puis déclenche manuellement l'apply. Aucune minute
+# Actions brûlée en attente.
+#
+# Sécurité "stale plan" : un tfplan est lié à un serial du state. Si le state a
+# bougé entre le plan et l'apply, `apply tfplan` échoue ("saved plan is stale").
+# =============================================================================
+
+on:
+  workflow_call:
+    inputs:
+      tf_dir:
+        description: "Répertoire Terraform (ex: environments/dev, bootstrap)."
+        required: true
+        type: string
+      env_key:
+        description: "Clé d'environnement (bootstrap|dev|prod) : nom d'artifact + GitHub Environment de l'apply."
+        required: true
+        type: string
+      mode:
+        description: "plan | apply"
+        required: true
+        type: string
+      apply_sa_var:
+        description: "Nom de la variable de dépôt contenant l'email du SA d'apply (mode apply)."
+        required: false
+        type: string
+        default: ""
+      plan_run_id:
+        description: "Run ID du dispatch de plan dont on applique l'artifact (mode apply)."
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  id-token: write
+  actions: read
+
+jobs:
+  plan:
+    if: ${{ inputs.mode == 'plan' }}
+    name: Plan ${{ inputs.tf_dir }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.tf_dir }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Google Auth (SA read-only de plan)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SA_PLAN }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform Init
+        run: terraform init -input=false
+
+      - name: Terraform Validate
+        run: terraform validate
+
+      - name: Terraform Plan
+        run: |
+          # -lock=false : le SA de plan est read-only (cf. terraform-plan.yml).
+          # -detailed-exitcode : 0=no-op, 2=changements, 1=erreur. On capture le
+          # code sans planter (set +e), on l'embarque dans l'artifact pour que
+          # l'apply puisse skipper un no-op, et on échoue uniquement sur erreur.
+          set +e
+          terraform plan -input=false -lock=false -detailed-exitcode -no-color -out=tfplan | tee plan.txt
+          ec=${PIPESTATUS[0]}
+          set -e
+          echo "$ec" > tfplan.exitcode
+          case "$ec" in
+            0) echo "::notice::Plan sans changement (no-op)." ;;
+            2) echo "::notice::Changements détectés." ;;
+            *) echo "::error::Échec du terraform plan (exit $ec)"; exit "$ec" ;;
+          esac
+
+      - name: Plan summary
+        if: always()
+        run: |
+          ec="$(cat tfplan.exitcode 2>/dev/null || echo '?')"
+          case "$ec" in
+            0) status='✅ Aucun changement' ;;
+            2) status='📝 Changements à appliquer' ;;
+            *) status='⚠️ Erreur' ;;
+          esac
+          {
+            echo "### Plan \`${{ inputs.tf_dir }}\` (env: ${{ inputs.env_key }}) — $status"
+            echo ""
+            echo "**Pour appliquer ce plan :** lancer _Terraform Apply_ avec"
+            echo "\`environment = ${{ inputs.env_key }}\` et \`plan_run_id = ${{ github.run_id }}\`."
+            echo ""
+            echo '```hcl'
+            cat plan.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload plan artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfplan-${{ inputs.env_key }}
+          # Lockfile embarqué pour que l'apply réinstalle les mêmes versions de
+          # provider que le plan (sinon `apply tfplan` refuse).
+          path: |
+            ${{ inputs.tf_dir }}/tfplan
+            ${{ inputs.tf_dir }}/tfplan.exitcode
+            ${{ inputs.tf_dir }}/.terraform.lock.hcl
+          retention-days: 5
+          if-no-files-found: error
+
+  apply:
+    if: ${{ inputs.mode == 'apply' }}
+    name: Apply ${{ inputs.tf_dir }}
+    runs-on: ubuntu-latest
+    # `environment` : requis pour prod (sub OIDC environment:production -> WIF
+    # principal_prod) ; pour dev/bootstrap c'est surtout un enregistrement de
+    # déploiement (pas de gate en Free, SA en principalSet).
+    environment: ${{ inputs.env_key == 'prod' && 'production' || inputs.env_key }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.tf_dir }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download plan artifact (depuis le run de plan)
+        uses: actions/download-artifact@v4
+        with:
+          name: tfplan-${{ inputs.env_key }}
+          path: ${{ inputs.tf_dir }}
+          run-id: ${{ inputs.plan_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Lire le résultat du plan
+        id: planmeta
+        # Défaut 2 (apply) si le marqueur manque : appliquer un plan est sûr,
+        # skipper à tort des changements ne le serait pas.
+        run: echo "exitcode=$(cat tfplan.exitcode 2>/dev/null || echo 2)" >> "$GITHUB_OUTPUT"
+
+      - name: Google Auth (SA write d'apply)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars[inputs.apply_sa_var] }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform Init
+        run: terraform init -input=false
+
+      - name: Terraform Apply (plan sauvegardé)
+        # Applique EXACTEMENT le plan relu ; échoue si le state a bougé entre-temps.
+        if: ${{ steps.planmeta.outputs.exitcode == '2' }}
+        run: terraform apply -input=false tfplan
+
+      - name: Plan sans changement
+        if: ${{ steps.planmeta.outputs.exitcode == '0' }}
+        run: echo "Plan no-op (exit 0) — rien à appliquer."

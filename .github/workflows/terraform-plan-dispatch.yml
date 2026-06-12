@@ -1,0 +1,54 @@
+name: Terraform Plan (dispatch)
+
+# =============================================================================
+# Étape 1 du dispatch en 2 temps : planifie le(s) environnement(s) choisi(s) et
+# uploade le(s) tfplan en artifact. Un humain relit le plan (Job Summary), note
+# le `run_id` affiché, puis déclenche _Terraform Apply_ avec ce run_id.
+#
+# Le plan est read-only (WIF_SA_PLAN) ; les environnements sont indépendants, ils
+# se planifient donc en parallèle (pas d'ordre nécessaire ici).
+# =============================================================================
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment to plan"
+        required: true
+        default: dev
+        type: choice
+        options:
+          - bootstrap
+          - dev
+          - prod
+          - all
+
+permissions:
+  contents: read
+  id-token: write
+  actions: read
+
+jobs:
+  bootstrap:
+    if: ${{ inputs.environment == 'bootstrap' || inputs.environment == 'all' }}
+    uses: ./.github/workflows/terraform-env.yml
+    with:
+      tf_dir: bootstrap
+      env_key: bootstrap
+      mode: plan
+
+  dev:
+    if: ${{ inputs.environment == 'dev' || inputs.environment == 'all' }}
+    uses: ./.github/workflows/terraform-env.yml
+    with:
+      tf_dir: environments/dev
+      env_key: dev
+      mode: plan
+
+  prod:
+    if: ${{ inputs.environment == 'prod' || inputs.environment == 'all' }}
+    uses: ./.github/workflows/terraform-env.yml
+    with:
+      tf_dir: environments/prod
+      env_key: prod
+      mode: plan
