@@ -94,11 +94,10 @@ variable "terraform_bootstrap_sa_roles" {
 }
 
 variable "deployer_prod_sa_roles" {
-  description = "Rôles projet du SA déployeur prod. À aligner sur ceux du déployeur dev existant."
+  description = "Rôles projet du SA déployeur prod. Le serviceAccountUser projet est remplacé par des actAs scopés sur les SAs de runtime (cf. environments/prod/main.tf)."
   type        = list(string)
   default = [
     "roles/run.admin",
-    "roles/iam.serviceAccountUser",
     "roles/artifactregistry.writer",
   ]
 }

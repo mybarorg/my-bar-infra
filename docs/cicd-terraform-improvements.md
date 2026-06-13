@@ -138,8 +138,8 @@ révisions). Résolu en migrant vers `google_cloud_run_v2_service` (noms de rév
 | 5 | TFLint + pre-commit (§3) | 🟡 | ✅ fait |
 | 6 | Infracost (§5) | 🟡 | ⏸️ différé |
 | 7 | Notifications post-apply (§4) | 🟡 | ✅ fait |
-| 8 | Cadrer `actAs` / serviceAccountUser (§1.4) | 🟡 | dev ✅ / prod ⏳ |
-| 9 | Réconcilier rôles SA reality↔code (cf. Notes) | 🟡 | à faire |
+| 8 | Cadrer `actAs` / serviceAccountUser (§1.4) | 🟡 | dev ✅ / prod 🟡 (code fait, apply requis) |
+| 9 | Réconcilier rôles SA reality↔code (cf. Notes) | 🟡 | ✅ fait |
 
 > Contrainte projet : **apply uniquement via la CI** (jamais en local — backend GCS
 > partagé, le drift casserait les plans de PR).
@@ -153,23 +153,28 @@ révisions). Résolu en migrant vers `google_cloud_run_v2_service` (noms de rév
 - Partage de responsabilités Cloud Run : **front** = CI possède le déploiement ;
   **back** = infra possède la config, CI pousse l'image.
 
-### Nettoyages SA restants (reality vs code)
+### Nettoyages SA restants (reality vs code) — dernière mise à jour 2026-06-13
 
 État §1.4 :
 - **dev** ✅ : plus aucun `serviceAccountUser` projet (`ci-terraform-dev` retiré ;
   `github-actions-deployer` ne l'avait pas). Tout passe par les `actAs` scopés
-  (`backend_runtime` / `frontend_runtime`). PR câblage Phase 2 encore à merger.
-- **prod** ⏳ : retirer `serviceAccountUser` de `ci-terraform-prod` +
-  `github-actions-deployer-prod` (gcloud), et de `deployer_prod_sa_roles`
-  (`bootstrap/variables.tf`), une fois prod en ligne + Phase 1 prod appliquée.
+  (`backend_runtime` / `frontend_runtime`).
+- **prod** 🟡 : `serviceAccountUser` retiré de `deployer_prod_sa_roles` dans le code
+  (`bootstrap/variables.tf` — M1). Le prochain `terraform apply` bootstrap retirera
+  le rôle de `github-actions-deployer-prod`. `ci-terraform-prod` n'a jamais eu
+  `serviceAccountUser` (confirmé par dump IAM).
 
-Over-grants **hors-code** repérés dans le dump IAM projet (à réconcilier : soit
-codifier le rôle s'il est légitime, soit le retirer) — objectif :
-`terraform_env_sa_roles` == réalité.
-- `ci-terraform-dev` : `roles/iam.securityAdmin` (puissant : gestion IAM/rôles),
-  `roles/monitoring.editor` (redondant avec `monitoring.admin`), `roles/logging.logWriter`.
-- `github-actions-deployer` : `roles/runtimeconfig.admin`, `roles/storage.objectUser`.
+Over-grants **hors-code** → tous retirés le 2026-06-13 (objectif `terraform_env_sa_roles` == réalité atteint) :
+- `ci-terraform-dev` :
+  - ~~`roles/artifactregistry.admin`~~ (résidu partage bootstrap) ✅ retiré
+  - ~~`roles/iam.securityAdmin`~~ ✅ retiré
+  - ~~`roles/monitoring.editor`~~ (redondant avec `monitoring.admin`) ✅ retiré
+  - ~~`roles/logging.logWriter`~~ ✅ retiré
+- `github-actions-deployer` (dev) :
+  - ~~`roles/runtimeconfig.admin`~~ ✅ retiré
+  - ~~`roles/storage.objectUser`~~ ✅ retiré
 - **SA compute par défaut** (`…-compute@developer.gserviceaccount.com`) : `roles/editor`
-  (défaut Google). Front et back ne l'utilisent plus (runtime SAs dédiés) → candidat
-  à restreindre. ⚠️ vérifier d'abord qui l'utilise (Cloud Build, autres services).
+  **déjà retiré** — aucun rôle projet. ✅
+- **Prod runtime SAs** (`my-bar-backend-prod`, `my-bar-frontend-prod`) : n'existent pas
+  encore (environnement prod non appliqué).
 - Comptes humains en `roles/owner` / `editor` : hors périmètre CI/CD, mais à auditer.
