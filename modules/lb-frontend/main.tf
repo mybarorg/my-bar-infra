@@ -37,6 +37,15 @@ resource "google_compute_backend_service" "frontend" {
       max_ttl           = 86400
       negative_caching  = true
       serve_while_stale = 86400
+
+      # Requis par le provider dès qu'un bloc cdn_policy est présent : définit la
+      # clé de cache. On inclut host/protocole/query-string (SPA statique servie
+      # derrière le domaine custom).
+      cache_key_policy {
+        include_host         = true
+        include_protocol     = true
+        include_query_string = true
+      }
     }
   }
 

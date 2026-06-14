@@ -103,7 +103,7 @@ module "cloudrun_backend" {
   mail_host                 = var.mail_host
   mail_port                 = var.mail_port
   mail_user                 = var.mail_user
-  mail_password_secret_name = data.google_secret_manager_secret.mail_password.secret_id
+  mail_password_secret_name = local.mail_password_secret_id
   mail_ignore_tls           = var.mail_ignore_tls
   mail_secure               = var.mail_secure
   mail_require_tls          = var.mail_require_tls
