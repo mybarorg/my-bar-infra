@@ -9,7 +9,11 @@ resource "google_artifact_registry_repository" "nest_repo" {
 locals {
   # Connexion à Cloud SQL : IP privée directe via VPC egress (prod) sinon socket Unix
   # via le volume Cloud SQL (dev). On n'active jamais les deux chemins simultanément.
-  use_private_db = var.cloudsql_private_ip != ""
+  # La bascule DOIT être connue au plan : si `cloudsql_private_ip` est `(known after apply)`
+  # (instance modifiée dans le même run), la dériver de la chaîne rendrait les `dynamic`
+  # blocks et le ternaire d'env inconnus -> "inconsistent final plan". On préfère donc le
+  # booléen explicite `use_private_db` quand il est fourni.
+  use_private_db = var.use_private_db != null ? var.use_private_db : (var.cloudsql_private_ip != "")
   use_vpc        = var.vpc_network_name != "" && var.vpc_subnetwork_name != ""
 
   # Mapping des valeurs "knative" (v1) vers les enums de la v2.
