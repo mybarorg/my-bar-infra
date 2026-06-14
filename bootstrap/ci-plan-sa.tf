@@ -12,12 +12,16 @@
 #     ce rôle custom liste exactement les getIamPolicy nécessaires (read-only).
 #   - roles/storage.objectViewer    : lecture seule du state distant (bucket GCS)
 #
-# Le rôle custom tfPlanIamReader est géré HORS Terraform (créé une fois via
-# `gcloud iam roles create`, cf. docs) : on évite ainsi de donner roles/roleAdmin
-# aux SA de la CI. Terraform ne fait que le RÉFÉRENCER dans le binding ci-dessous.
-# Permissions : storage.buckets / secretmanager.secrets / iam.serviceAccounts /
-# cloudkms.cryptoKeys / cloudkms.keyRings / run.services / resourcemanager.projects
-# .getIamPolicy
+# Le rôle custom tfPlanIamReader est géré HORS Terraform (créé/mis à jour via
+# `gcloud iam roles create|update`, cf. docs) : on évite ainsi de donner
+# roles/roleAdmin aux SA de la CI. Terraform ne fait que le RÉFÉRENCER dans le
+# binding ci-dessous.
+# Permissions getIamPolicy : storage.buckets / secretmanager.secrets /
+# iam.serviceAccounts / cloudkms.cryptoKeys / cloudkms.keyRings / run.services /
+# resourcemanager.projects .getIamPolicy
+# Autres lectures non couvertes par roles/viewer :
+#   - redis.instances.getAuthString : refresh de google_redis_instance.auth_string
+#     (référencé par la version du secret redis-password-<env>).
 # =============================================================================
 
 resource "google_service_account" "ci_tf_plan" {
