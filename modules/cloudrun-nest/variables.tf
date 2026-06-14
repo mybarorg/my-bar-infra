@@ -7,6 +7,12 @@ variable "service_name" {
   type        = string
 }
 
+variable "manage_artifact_registry" {
+  description = "Si true, le module crée le dépôt Artifact Registry du backend. À mettre à false quand le dépôt est provisionné en amont (ex: bootstrap) pour pouvoir pousser l'image avant l'apply qui crée le service (cf. amorçage prod)."
+  type        = bool
+  default     = true
+}
+
 variable "region" {
   type = string
 }

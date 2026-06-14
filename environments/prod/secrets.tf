@@ -93,11 +93,10 @@ resource "random_password" "admin_cookie_password" {
   special = true
 }
 
-resource "google_secret_manager_secret" "mail_password" {
+# Conteneur du secret mail provisionné par le bootstrap (amorçage) : référencé ici en
+# lecture seule. La version (valeur) est ajoutée hors TF via gcloud avant l'apply.
+data "google_secret_manager_secret" "mail_password" {
   secret_id = "mail-password-prod"
-  replication {
-    auto {}
-  }
 }
 
 resource "google_secret_manager_secret_version" "db_password" {
@@ -150,7 +149,7 @@ locals {
     auth_confirm_email = google_secret_manager_secret.auth_confirm_email_secret.secret_id
     admin_session      = google_secret_manager_secret.admin_session_secret.secret_id
     admin_cookie       = google_secret_manager_secret.admin_cookie_password.secret_id
-    mail_password      = google_secret_manager_secret.mail_password.secret_id
+    mail_password      = data.google_secret_manager_secret.mail_password.secret_id
   }
 }
 
