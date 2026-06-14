@@ -36,6 +36,8 @@ module "database" {
   ipv4_enabled                   = false
   private_network                = google_compute_network.dev_private.id
   ssl_mode                       = "ENCRYPTED_ONLY"
+  iam_database_authentication    = true
+  iam_service_account_email      = google_service_account.backend_runtime.email
 
   depends_on = [google_service_networking_connection.private_services]
 }
@@ -144,8 +146,20 @@ resource "google_storage_bucket" "apk_builds" {
   uniform_bucket_level_access = true
 }
 
-# Connexion à Cloud SQL en IP privée (TCP + mot de passe) : ni roles/cloudsql.client
-# ni roles/cloudsql.instanceUser ne sont requis (parité avec prod).
+# Connexion à Cloud SQL via le connecteur (ipType PRIVATE) + auth IAM :
+# - cloudsql.client     : ouvrir la connexion (instances.connect + get)
+# - cloudsql.instanceUser : se loguer en tant qu'utilisateur IAM de la base
+resource "google_project_iam_member" "backend_cloudsql_client" {
+  project = var.project_id
+  role    = "roles/cloudsql.client"
+  member  = "serviceAccount:${google_service_account.backend_runtime.email}"
+}
+
+resource "google_project_iam_member" "backend_cloudsql_instance_user" {
+  project = var.project_id
+  role    = "roles/cloudsql.instanceUser"
+  member  = "serviceAccount:${google_service_account.backend_runtime.email}"
+}
 
 resource "google_service_account_iam_member" "deployer_act_as_backend_runtime" {
   service_account_id = google_service_account.backend_runtime.name
