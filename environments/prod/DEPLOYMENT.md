@@ -2,67 +2,71 @@
 
 Procédure de déploiement de l'environnement de production MyBar.
 
-> Pré-requis state : le bootstrap doit déjà être appliqué (state GCS + bucket/KMS/IAM en place). Ce runbook couvre uniquement le déploiement de `environments/prod`.
+> Pré-requis state : le **bootstrap doit être appliqué** (state GCS + WIF/SA/KMS + dépôts AR partagés + conteneur secret mail). Ce runbook couvre le déploiement de `environments/prod`.
+>
+> **Règle :** tout `terraform apply` passe par la CI (workflows _Terraform Plan (dispatch)_ → _Terraform Apply_). **Aucun apply local, aucun `-target`.**
+>
+> Pour le plan détaillé, la review du code et les changements préparatoires, voir [`docs/prod-go-live-plan.md`](../../docs/prod-go-live-plan.md).
 
-## ⚠️ Deux amorçages à respecter
+## Amorçage : pas de dépendance circulaire
 
-Un `terraform apply` direct **échoue** à cause de deux dépendances circulaires — d'où un déploiement **en deux phases** :
+Un déploiement « tout en un » échouait historiquement sur deux cycles. Ils sont désormais résolus en **provisionnant les ressources socle dans le `bootstrap`** (appliqué via CI, avant prod) :
 
-1. **Images Artifact Registry** — le dépôt backend (`nest_repo`) est créé par le `prod apply`, mais les services Cloud Run échouent si l'image `:latest` n'existe pas à leur création. Créer les dépôts → pousser les images → créer les services. Le dépôt frontend (`my-bar-frontend`) est désormais **partagé (build once, deploy everywhere)** et provisionné par le **bootstrap**, pas par le `prod apply`.
-2. **Version du secret mail** — le conteneur `mail-password-prod` est créé par le `prod apply`, mais le backend (même apply) référence sa version `latest`. Sans version préalable, la révision Cloud Run ne démarre pas. Créer le conteneur → ajouter la version → créer le backend.
+1. **Image backend** — le dépôt Artifact Registry `my-bar-backend-prod` est créé par le **bootstrap** (et non plus par le module Cloud Run). L'image `:latest` peut donc être poussée **avant** l'apply prod. Le dépôt frontend (`my-bar-frontend`, partagé « build once, deploy everywhere ») est lui aussi dans le bootstrap.
+2. **Secret mail** — le conteneur `mail-password-prod` est créé par le **bootstrap** ; prod le référence en lecture (data source). La **version** (valeur Gmail App Password) est ajoutée hors TF via `gcloud` avant l'apply.
+
+Résultat : **un seul `prod apply` via CI** suffit, sans apply ciblé ni apply local.
 
 ## Pré-requis à vérifier avant de commencer
 
-- [ ] Le SA déployeur `github-actions-deployer@mybar-472412.iam.gserviceaccount.com` existe (référencé en dur).
-- [ ] Les 2 notification channels (IDs dans `terraform.tfvars`) existent dans le projet. **Critique** : ~9 politiques d'alerte les référencent ; un ID invalide ou supprimé **fait échouer l'apply**.
-- [x] `api_uptime_path` = `/health` (route publique existante renvoyant 2xx). Vérifier qu'elle reste **publique** (pas de guard JWT) et hors `/admin`.
+- [ ] **Bootstrap appliqué** : dépôts AR `my-bar-frontend` / `my-bar-backend-prod` et conteneur `mail-password-prod` présents.
+- [ ] SA déployeur `github-actions-deployer-prod@mybar-472412.iam.gserviceaccount.com` et apply SA `ci-terraform-prod@…` existants (créés par le bootstrap).
+- [ ] Environnement GitHub `production` configuré (sujet OIDC requis pour impersonner les SA prod) + variables `WIF_PROVIDER`, `WIF_SA_PLAN`, `WIF_SA_TERRAFORM_PROD`.
+- [ ] Les 2 notification channels (IDs dans `terraform.tfvars`) existent. **Critique** : ~10 politiques d'alerte les référencent ; un ID invalide **fait échouer l'apply**.
+- [x] `api_uptime_path` = `/health` (route publique, 2xx, hors `/admin`). Vérifier qu'elle reste **publique** (pas de guard JWT).
 - [ ] Accès DNS au domaine `my-bar.fr` (les certificats managés ne passent `ACTIVE` qu'une fois les A records posés).
-- [ ] `secrets.GCP_CREDENTIALS` configuré dans GitHub Actions.
 
-> **Changements primordiaux à valider avant cette prod** (cf. dernières évolutions) :
-> 1. **DB en IP privée directe** (plus de socket Cloud SQL) — TLS côté app câblé (`DATABASE_SSL_ENABLED=true`, `DATABASE_REJECT_UNAUTHORIZED=false`, mode `require`) pour l'instance `ENCRYPTED_ONLY`. À confirmer dans les logs au 1er démarrage (Phase 5).
-> 2. **Chemin d'uptime de l'API** — réglé sur `/health` ; s'assurer que cette route reste publique et 2xx.
-> 3. **DB zonale (plus de HA) + `min_instances=0`** — choix de coût assumés ; cold start sur la 1ʳᵉ requête après inactivité.
+> **Changements primordiaux à valider** :
+> 1. **DB en IP privée directe** (plus de socket Cloud SQL) — TLS app câblé (`DATABASE_SSL_ENABLED=true`, `DATABASE_REJECT_UNAUTHORIZED=false`, mode `require`) pour l'instance `ENCRYPTED_ONLY`. À confirmer dans les logs au 1er démarrage.
+> 2. **DB zonale (plus de HA) + `min_instances=0`** — choix de coût assumés ; cold start sur la 1ʳᵉ requête après inactivité.
 
 ---
 
-## Phase 1 — Fondations prod (apply ciblé)
+## Phase 1 — Bootstrap (CI)
 
-Appliquer d'abord uniquement les APIs, les dépôts d'images et le conteneur du secret mail :
+Si le bootstrap n'est pas déjà à jour avec les ressources d'amorçage (dépôt AR backend prod + conteneur secret mail) :
 
-```bash
-cd environments/prod
-terraform apply \
-  -target=google_project_service.required \
-  -target=module.cloudrun_backend.google_artifact_registry_repository.nest_repo \
-  -target=google_secret_manager_secret.mail_password
-```
+1. _Terraform Plan (dispatch)_ → `environment = bootstrap` ; relire le Job Summary, noter le `run_id`.
+2. _Terraform Apply_ → `environment = bootstrap`, `plan_run_id = <run_id>`.
 
-## Phase 2 — Pousser les images & créer le secret mail
+## Phase 2 — Pousser les images & ajouter la version du secret mail
 
 ```bash
-# 1) Déclencher les CI applicatives backend + frontend pour builder/pousser :latest vers
-#    backend : europe-west1-docker.pkg.dev/mybar-472412/my-bar-backend-prod
-#    frontend (partagé) : europe-west1-docker.pkg.dev/mybar-472412/my-bar-frontend
+# 1) Déclencher les CI applicatives backend + frontend (env GitHub "production") pour pousser :latest vers
+#    backend : europe-west1-docker.pkg.dev/mybar-472412/my-bar-backend-prod/my-bar-backend-prod:latest
+#    frontend (partagé) : europe-west1-docker.pkg.dev/mybar-472412/my-bar-frontend/my-bar-frontend:latest
+gcloud artifacts docker images list europe-west1-docker.pkg.dev/mybar-472412/my-bar-backend-prod --include-tags --project=mybar-472412
+gcloud artifacts docker images list europe-west1-docker.pkg.dev/mybar-472412/my-bar-frontend     --include-tags --project=mybar-472412
 
 # 2) Ajouter le mot de passe Gmail (App Password) — jamais dans le state/tfvars
 printf '%s' 'LE_GMAIL_APP_PASSWORD' \
   | gcloud secrets versions add mail-password-prod --project=mybar-472412 --data-file=-
-
 gcloud secrets versions list mail-password-prod --project=mybar-472412   # vérifier 1 version
 ```
 
-## Phase 3 — Apply complet
+## Phase 3 — Apply prod (CI)
 
-Via **GitHub Actions → Terraform Apply → `prod`** (recommandé, conforme à la règle « apply via CI »).
-Crée Cloud SQL privé, Redis, les LB, Cloud Run, l'observabilité (uptime checks, alertes, dashboard) et l'IAM.
+1. _Terraform Plan (dispatch)_ → `environment = prod`.
+2. **Relire le plan** (Job Summary) : tout doit apparaître en `create`, aucun `destroy`/`replace` inattendu (vérifier en particulier qu'aucune `google_compute_security_policy` n'est recréée). Noter le `run_id`.
+3. _Terraform Apply_ → `environment = prod`, `plan_run_id = <run_id>`.
 
-> Cloud SQL privé : ~10-15 min. Redis : ~quelques min.
+> Crée le réseau privé, Cloud SQL privé (~10-15 min), Redis, secrets+versions, Cloud Run, les LB, l'observabilité et l'IAM.
+> Si le state a bougé entre le plan et l'apply, l'apply échoue (« saved plan is stale ») → re-planifier (nouveau `run_id`).
 
 ## Phase 4 — DNS & certificats
 
 ```bash
-cd environments/prod && terraform output     # frontend_lb_ip_address / api_lb_ip_address
+# Récupérer les IP via les outputs du run d'apply (frontend_lb_ip_address / api_lb_ip_address)
 ```
 
 - Créer les A records : `my-bar.fr` → frontend IP, `api.my-bar.fr` → API IP.
@@ -71,26 +75,26 @@ cd environments/prod && terraform output     # frontend_lb_ip_address / api_lb_i
 ## Phase 5 — Validation post-déploiement
 
 - [ ] `https://my-bar.fr` répond (CDN actif).
-- [ ] `https://api.my-bar.fr` répond ; `http://` → redirige en 301.
-- [ ] Backend ↔ Cloud SQL : connexion DB OK dans les logs Cloud Run (connexion **IP privée TCP 5432 via Direct VPC egress** + **TLS `require`**, plus de socket Cloud SQL). En cas d'échec, vérifier `DATABASE_SSL_ENABLED=true` sur la révision et l'absence d'erreur `requires SSL` / `self signed certificate`.
-- [ ] Emails fonctionnels (secret mail résolu).
+- [ ] `https://api.my-bar.fr` répond ; `http://` → 301.
+- [ ] Backend ↔ Cloud SQL OK dans les logs (IP privée TCP 5432 via Direct VPC egress + TLS `require`). En cas d'échec : vérifier `DATABASE_SSL_ENABLED=true` et l'absence de `requires SSL` / `self signed certificate`.
+- [ ] Backend ↔ Redis OK (AUTH + TLS). Emails fonctionnels (secret mail résolu).
 - [ ] `/admin` bloqué hors IP VPN, accessible depuis le VPN.
-- [ ] Logs Cloud Armor : surveiller `previewAction` des règles OWASP. Une fois validé, passer `waf_preview = false` dans `terraform.tfvars` et re-apply.
-- [ ] Observabilité : les 2 uptime checks passent au **vert**, le dashboard *My Bar — Production Overview* affiche des données, aucune alerte n'est en échec permanent (vérifier surtout l'uptime API).
+- [ ] Logs Cloud Armor : surveiller `previewAction` des règles OWASP. Une fois validé, passer `waf_preview = false` et re-plan/apply.
+- [ ] Observabilité : les 2 uptime checks au **vert**, dashboard *My Bar — Production Overview* alimenté, aucune alerte en échec permanent.
 
 ---
 
 ## Points de vigilance
 
-- **Cloud SQL public→privé** : si l'instance `my-bar-db-instance-prod` existe déjà avec IP publique, le passage en privé est une mise à jour in-place (bref redémarrage possible). Si neuve, créée privée d'emblée.
-- **Cloud SQL REGIONAL→ZONAL** : si l'instance existe déjà en HA régionale, le passage en zonal est une mise à jour in-place (perte de la HA inter-zone, choix de coût assumé).
-- **Connexion DB en IP privée** : les rôles IAM `roles/cloudsql.client` et `roles/cloudsql.instanceUser` du SA backend ont été **retirés** (inutiles en TCP + mot de passe). S'ils existaient déjà, l'apply les supprimera.
-- **Cloud Armor en sous-module** : les politiques sont passées dans `modules/cloud-armor` ; des `moved` blocks préservent l'état → **pas de recréation** des policies existantes (dev compris). Vérifier au `plan` qu'aucune `google_compute_security_policy` n'est détruite/recréée.
+- **Course IAM actAs** : l'apply SA doit avoir `serviceAccountUser` sur les SA runtime avant la création des services Cloud Run. Les `depends_on` des modules Cloud Run le garantissent ; en cas d'échec IAM au 1er apply, re-plan/apply (idempotent).
+- **Cloud SQL public→privé / REGIONAL→ZONAL** : si l'instance pré-existe, ce sont des updates in-place (bref redémarrage / perte HA). Vérifier au plan.
+- **Connexion DB en IP privée** : `roles/cloudsql.client` et `roles/cloudsql.instanceUser` du SA backend sont **retirés** (inutiles en TCP + mot de passe).
+- **Cloud Armor en sous-module** : des `moved` blocks préservent l'état → **pas de recréation** des policies existantes. Vérifier au plan.
 
 ## Améliorations non bloquantes (post-lancement)
 
 - Activer l'enforcement WAF (`waf_preview = false`) après observation des logs OWASP.
-- Alertes de **budget** GCP (non couvertes par l'observabilité applicative).
+- Alertes de **budget** GCP.
 - Probes Cloud Run `startup`/`liveness`.
 - Rotation des secrets app (JWT/refresh/admin).
 - Tuning Cloud SQL (`database_flags`, rétention backup) & Redis (`maxmemory-policy`, `maintenance_policy`).

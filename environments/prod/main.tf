@@ -24,7 +24,12 @@ module "cloudrun_react" {
   cpu_limit                     = var.frontend_cpu_limit
   memory_limit                  = var.frontend_memory_limit
 
-  depends_on = [google_project_service.required]
+  depends_on = [
+    google_project_service.required,
+    # actAs requis pour déployer le service avec le SA runtime frontend (cf. backend).
+    google_service_account_iam_member.apply_act_as_frontend_runtime,
+    google_service_account_iam_member.deployer_act_as_frontend_runtime,
+  ]
 }
 
 module "database" {
@@ -55,6 +60,7 @@ module "cloudrun_backend" {
   project_id                          = var.project_id
   region                              = var.region
   service_name                        = "my-bar-backend-prod"
+  manage_artifact_registry            = false
   image_name                          = var.backend_image_name
   cloudsql_instance_connection_name   = module.database.instance_connection_name
   cloudsql_private_ip                 = module.database.private_ip_address
@@ -97,7 +103,7 @@ module "cloudrun_backend" {
   mail_host                 = var.mail_host
   mail_port                 = var.mail_port
   mail_user                 = var.mail_user
-  mail_password_secret_name = google_secret_manager_secret.mail_password.secret_id
+  mail_password_secret_name = data.google_secret_manager_secret.mail_password.secret_id
   mail_ignore_tls           = var.mail_ignore_tls
   mail_secure               = var.mail_secure
   mail_require_tls          = var.mail_require_tls
@@ -120,6 +126,10 @@ module "cloudrun_backend" {
     google_secret_manager_secret_version.auth_confirm_email_secret,
     google_secret_manager_secret_version.admin_session_secret,
     google_secret_manager_secret_version.admin_cookie_password,
+    # actAs requis pour déployer le service avec le SA runtime backend : doit
+    # précéder la création du service (sinon course IAM au 1er apply).
+    google_service_account_iam_member.apply_act_as_backend_runtime,
+    google_service_account_iam_member.deployer_act_as_backend_runtime,
   ]
 }
 

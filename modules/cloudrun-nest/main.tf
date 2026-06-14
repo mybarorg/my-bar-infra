@@ -1,4 +1,5 @@
 resource "google_artifact_registry_repository" "nest_repo" {
+  count         = var.manage_artifact_registry ? 1 : 0
   location      = var.region
   repository_id = var.service_name
   description   = "Repository for the NestJS backend"
