@@ -319,13 +319,17 @@ resource "google_cloud_run_v2_service" "backend" {
     percent = 100
   }
 
-  # Backend : l'infra possède la config (env, secrets, cloudsql, ingress…), la CI
-  # backend ne pousse que l'IMAGE. On n'ignore donc QUE l'image (et les
-  # annotations/labels de révision que l'outil de déploiement ajoute).
+  # CI MAÎTRE DU RUNTIME : l'infra crée le service (et pose une config initiale
+  # cohérente au 1er apply), mais la CI backend possède ensuite le déploiement —
+  # image, variables d'env (dont secrets), egress VPC et routage (canary/tags).
+  # On ignore donc ces champs pour ne pas écraser ses déploiements à chaque apply.
   # La v2 gère les noms de révision automatiquement -> plus de 409.
   lifecycle {
     ignore_changes = [
       template[0].containers[0].image,
+      template[0].containers[0].env,
+      template[0].vpc_access,
+      traffic,
       template[0].annotations,
       template[0].labels,
       # Posés par `gcloud run deploy` (CI) -> on les ignore pour des plans propres.
