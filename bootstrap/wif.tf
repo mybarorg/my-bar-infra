@@ -9,7 +9,7 @@
 # Scoping de l'impersonation :
 #   - dev  : principalSet par repo  -> tout run du repo
 #   - prod : principal par sujet    -> uniquement les runs ciblant
-#            l'environnement GitHub "production" (claim assertion.sub)
+#            l'environnement GitHub "prod" (claim assertion.sub)
 # =============================================================================
 
 # --- APIs requises ---
@@ -73,7 +73,7 @@ locals {
     backend  = "principalSet://iam.googleapis.com/${local.wif_pool}/attribute.repository/${local.backend_repo_full}"
   }
 
-  # principal : sujet exact d'un run ciblant l'environnement GitHub "production"
+  # principal : sujet exact d'un run ciblant l'environnement GitHub "prod"
   # sub GitHub = repo:OWNER/REPO:environment:ENV
   principal_prod = {
     infra    = "principal://iam.googleapis.com/${local.wif_pool}/subject/repo:${local.infra_repo_full}:environment:${var.github_environment_prod}"
@@ -127,7 +127,7 @@ resource "google_service_account_iam_member" "wif_terraform_dev" {
   member             = local.principal_repo.infra
 }
 
-# Terraform PROD : apply prod -> uniquement les runs infra ciblant l'env GitHub "production"
+# Terraform PROD : apply prod -> uniquement les runs infra ciblant l'env GitHub "prod"
 resource "google_service_account_iam_member" "wif_terraform_prod" {
   service_account_id = google_service_account.ci_terraform_prod.name
   role               = "roles/iam.workloadIdentityUser"
@@ -145,7 +145,7 @@ resource "google_service_account_iam_member" "wif_deployer_dev" {
   member             = each.value
 }
 
-# Deployer PROD : déploiements prod depuis frontend + backend (env GitHub "production")
+# Deployer PROD : déploiements prod depuis frontend + backend (env GitHub "prod")
 resource "google_service_account_iam_member" "wif_deployer_prod" {
   for_each = {
     frontend = local.principal_prod.frontend
