@@ -50,8 +50,8 @@ Ce plan suppose le **state prod vierge** (premier déploiement). L'étape de rev
 
 Pour qu'un **unique apply prod via CI** réussisse, on supprime les deux dépendances circulaires en déplaçant leurs ressources « socle » dans le stack **`bootstrap`** (lui aussi appliqué via CI, *avant* prod) :
 
-1. **Dépôt Artifact Registry backend** (`my-bar-backend-prod`) — aujourd'hui créé dans le module `cloudrun-nest`, donc dans le même apply que le service qui consomme l'image. → déplacé dans `bootstrap`, pour pouvoir **pousser l'image avant** l'apply prod.
-2. **Conteneur de secret `mail-password-prod`** — aujourd'hui créé dans `environments/prod/secrets.tf`, mais le backend (même apply) lit sa version `latest`. → conteneur déplacé dans `bootstrap`, **version ajoutée via `gcloud`** avant l'apply prod ; prod le référence en lecture.
+1. **Dépôt Artifact Registry backend** — aujourd'hui créé par env dans le module `cloudrun-nest`, donc dans le même apply que le service qui consomme l'image. → remplacé par un **dépôt partagé `my-bar-backend`** dans `bootstrap` (« build once, deploy everywhere », dev + prod), pour pouvoir **pousser l'image avant** l'apply.
+2. **Conteneur de secret `mail-password-prod`** — aujourd'hui créé dans `environments/prod/secrets.tf`, mais le backend (même apply) lit sa version `latest`. → **sorti de Terraform** : conteneur + valeur créés via `gcloud` avant l'apply prod (le SA bootstrap n'a aucun droit Secret Manager). Prod le référence par son `secret_id` littéral.
 
 Le dépôt frontend (`my-bar-frontend`, partagé) est **déjà** dans `bootstrap` — rien à faire.
 
@@ -68,19 +68,20 @@ Résultat : `bootstrap apply` → push des 2 images + version mail → **un seul
 - **Module `modules/cloudrun-nest`** : rendre la création du dépôt conditionnelle pour ne pas casser `dev`.
   - Ajouter une variable `manage_artifact_registry` (bool, **default `true`**).
   - Passer `google_artifact_registry_repository.nest_repo` en `count = var.manage_artifact_registry ? 1 : 0`.
-- **`bootstrap/main.tf`** : ajouter un dépôt `google_artifact_registry_repository` `repository_id = "my-bar-backend-prod"`, format `DOCKER`, région `europe-west1` (sur le modèle de `frontend_repo`) + un output.
-- **`environments/prod/main.tf`** : passer `manage_artifact_registry = false` au module `cloudrun_backend`.
-- **`environments/dev`** : inchangé (garde `true`, son dépôt `my-bar-backend-dev` reste géré par le module).
+- **`bootstrap/main.tf`** : ajouter un dépôt partagé `google_artifact_registry_repository` `repository_id = "my-bar-backend"`, format `DOCKER`, région `europe-west1` (sur le modèle de `frontend_repo`) + un output.
+- **`environments/prod/main.tf`** et **`environments/dev/main.tf`** : passer `manage_artifact_registry = false` au module `cloudrun_backend`.
+- **`backend_image_name`** (tfvars dev + prod) → `…/my-bar-backend/my-bar-backend:latest`.
+- Les anciens dépôts par env (`my-bar-backend-dev`, `my-bar-backend-prod`) disparaissent. ⚠️ **Migration dev** : `my-bar-backend-dev` contient l'image dev **en cours d'exécution** → pousser l'image dans `my-bar-backend` **et redéployer le backend dev** (CI) AVANT l'apply dev qui détruit `my-bar-backend-dev` (sinon échec de pull au prochain cold start). Prod : pas d'image dans l'ancien dépôt, suppression sans risque.
 
-### 3.2 Conteneur secret mail → `bootstrap` (R1)
+### 3.2 Conteneur secret mail → hors Terraform (R1)
 
-- **`bootstrap`** : créer `google_secret_manager_secret "mail_password_prod"` (`secret_id = "mail-password-prod"`, `replication { auto {} }`).
 - **`environments/prod/secrets.tf`** :
   - Supprimer la ressource `google_secret_manager_secret.mail_password`.
-  - La remplacer par une `data "google_secret_manager_secret" "mail_password"` (ou un simple `secret_id` littéral) ; ajuster `local.backend_secret_ids.mail_password` et le binding `secretmanager.secretAccessor` (qui reste en prod, pour le SA runtime backend).
-- **`environments/prod/main.tf`** : `mail_password_secret_name` → la référence data source.
+  - La remplacer par un `secret_id` littéral (`local.mail_password_secret_id = "mail-password-prod"`) ; ajuster `local.backend_secret_ids.mail_password` et le binding `secretmanager.secretAccessor` (qui reste en prod, pour le SA runtime backend).
+- **`environments/prod/main.tf`** : `mail_password_secret_name` → le local littéral.
+- **Pas de gestion dans `bootstrap`** : le SA bootstrap n'a aucun droit Secret Manager (et on évite d'élargir le stack le plus privilégié). Le **conteneur ET la valeur** sont créés via `gcloud` (§5, étape 4).
 
-> La **valeur** du secret reste hors Terraform, ajoutée via `gcloud` (§5, étape 5).
+> Référence par chaîne littérale (et non data source) : le `plan` prod ne dépend pas de l'existence du secret ; il n'est requis qu'à l'**apply**.
 
 ### 3.3 Fix course IAM actAs (R2)
 
@@ -126,16 +127,16 @@ PR §3 reviewée et mergée sur `main`. Le plan/apply travaillent sur ce commit.
 ### Étape 1 — Apply `bootstrap` (CI)
 1. **Terraform Plan (dispatch)** → `environment = bootstrap`. Relire le Job Summary, noter le `run_id`.
 2. **Terraform Apply** → `environment = bootstrap`, `plan_run_id = <run_id>`.
-3. Vérifie la création du dépôt AR backend `my-bar-backend-prod` et du conteneur `mail-password-prod`.
+3. Vérifie la création du dépôt AR backend partagé `my-bar-backend`.
 
 ### Étape 2 — Pousser les images applicatives
 Déclencher les CI applicatives **backend** et **frontend** (env GitHub `production`) pour builder/pousser `:latest` vers :
-- backend : `europe-west1-docker.pkg.dev/mybar-472412/my-bar-backend-prod/my-bar-backend-prod:latest`
+- backend (partagé) : `europe-west1-docker.pkg.dev/mybar-472412/my-bar-backend/my-bar-backend:latest`
 - frontend (partagé) : `europe-west1-docker.pkg.dev/mybar-472412/my-bar-frontend/my-bar-frontend:latest`
 
 Vérifier la présence des tags :
 ```bash
-gcloud artifacts docker images list europe-west1-docker.pkg.dev/mybar-472412/my-bar-backend-prod --include-tags --project=mybar-472412
+gcloud artifacts docker images list europe-west1-docker.pkg.dev/mybar-472412/my-bar-backend --include-tags --project=mybar-472412
 gcloud artifacts docker images list europe-west1-docker.pkg.dev/mybar-472412/my-bar-frontend     --include-tags --project=mybar-472412
 ```
 
@@ -143,11 +144,13 @@ gcloud artifacts docker images list europe-west1-docker.pkg.dev/mybar-472412/my-
 1. **Terraform Plan (dispatch)** → `environment = prod`.
 2. **Relire le plan** (Job Summary). **Confirmer R1.4** : tout en `create`, aucun `destroy`/`replace` inattendu (vérifier en particulier qu'aucune `google_compute_security_policy` n'est recréée). Noter le `run_id`.
 
-### Étape 4 — Ajouter la version du secret mail
+### Étape 4 — Créer le conteneur + la valeur du secret mail (gcloud)
 ```bash
+# Conteneur + 1ʳᵉ version en un appel (le conteneur n'est pas géré par Terraform)
 printf '%s' 'LE_GMAIL_APP_PASSWORD' \
-  | gcloud secrets versions add mail-password-prod --project=mybar-472412 --data-file=-
-gcloud secrets versions list mail-password-prod --project=mybar-472412   # 1 version attendue
+  | gcloud secrets create mail-password-prod \
+      --replication-policy=automatic --data-file=- --project=mybar-472412
+gcloud secrets versions list mail-password-prod --project=mybar-472412   # ≥1 version attendue
 ```
 > ⚠️ À faire **avant** l'apply (le backend lit `latest` à la création de sa révision). Si le state a bougé depuis l'étape 3, **re-planifier** (nouveau `run_id`) avant l'apply (garde anti-`stale`).
 

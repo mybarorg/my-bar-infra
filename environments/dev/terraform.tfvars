@@ -3,7 +3,7 @@ region     = "europe-west1"
 image_name = "europe-west1-docker.pkg.dev/mybar-472412/my-bar-frontend/my-bar-frontend:latest"
 
 # Backend & Database
-backend_image_name           = "europe-west1-docker.pkg.dev/mybar-472412/my-bar-backend-dev/my-bar-backend-dev:latest"
+backend_image_name           = "europe-west1-docker.pkg.dev/mybar-472412/my-bar-backend/my-bar-backend:latest"
 db_name                      = "mybar_db"
 db_user                      = "mybar_user"
 db_password_rotation_version = 1
