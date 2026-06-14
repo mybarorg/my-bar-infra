@@ -62,6 +62,11 @@ variable "terraform_env_sa_roles" {
   type        = list(string)
   default = [
     "roles/run.admin",
+    # Déployer un service Cloud Run vérifie que l'IDENTITÉ APPELANTE (le SA Terraform)
+    # peut lire l'image -> sans ce reader, l'update échoue en
+    # "artifactregistry.repositories.downloadArtifacts denied". Le robot Cloud Run a son
+    # propre reader (cf. main.tf), mais il ne couvre pas l'appelant.
+    "roles/artifactregistry.reader",
     "roles/cloudsql.admin",
     "roles/redis.admin",
     "roles/secretmanager.admin",
