@@ -22,7 +22,7 @@ Résultat : **un seul `prod apply` via CI** suffit, sans apply ciblé ni apply l
 - [ ] **Bootstrap appliqué** : dépôts AR partagés `my-bar-frontend` / `my-bar-backend` présents.
 - [ ] Conteneur de secret `mail-password-prod` créé via `gcloud` (voir Phase 2).
 - [ ] SA déployeur `github-actions-deployer-prod@mybar-472412.iam.gserviceaccount.com` et apply SA `ci-terraform-prod@…` existants (créés par le bootstrap).
-- [ ] Environnement GitHub `production` configuré (sujet OIDC requis pour impersonner les SA prod) + variables `WIF_PROVIDER`, `WIF_SA_PLAN`, `WIF_SA_TERRAFORM_PROD`.
+- [ ] Environnement GitHub `prod` configuré (sujet OIDC requis pour impersonner les SA prod) + variables `WIF_PROVIDER`, `WIF_SA_PLAN`, `WIF_SA_TERRAFORM_PROD`.
 - [ ] Les 2 notification channels (IDs dans `terraform.tfvars`) existent. **Critique** : ~10 politiques d'alerte les référencent ; un ID invalide **fait échouer l'apply**.
 - [x] `api_uptime_path` = `/health` (route publique, 2xx, hors `/admin`). Vérifier qu'elle reste **publique** (pas de guard JWT).
 - [ ] Accès DNS au domaine `my-bar.fr` (les certificats managés ne passent `ACTIVE` qu'une fois les A records posés).
@@ -43,7 +43,7 @@ Si le bootstrap n'est pas déjà à jour avec les ressources d'amorçage (dépô
 ## Phase 2 — Pousser les images & ajouter la version du secret mail
 
 ```bash
-# 1) Déclencher les CI applicatives backend + frontend (env GitHub "production") pour pousser :latest vers
+# 1) Déclencher les CI applicatives backend + frontend (env GitHub "prod") pour pousser :latest vers
 #    backend (partagé) : europe-west1-docker.pkg.dev/mybar-472412/my-bar-backend/my-bar-backend:latest
 #    frontend (partagé) : europe-west1-docker.pkg.dev/mybar-472412/my-bar-frontend/my-bar-frontend:latest
 gcloud artifacts docker images list europe-west1-docker.pkg.dev/mybar-472412/my-bar-backend --include-tags --project=mybar-472412
