@@ -71,3 +71,15 @@ variable "db_password" {
   type      = string
   sensitive = true
 }
+
+variable "iam_database_authentication" {
+  type        = bool
+  description = "Active le flag cloudsql.iam_authentication (auth IAM base via le connecteur Cloud SQL)."
+  default     = false
+}
+
+variable "iam_service_account_email" {
+  type        = string
+  description = "Email du SA runtime à enregistrer comme utilisateur IAM de la base. Vide => pas d'utilisateur IAM créé."
+  default     = ""
+}
