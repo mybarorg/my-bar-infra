@@ -61,6 +61,21 @@ resource "google_artifact_registry_repository" "backend_repo" {
   format        = "DOCKER"
 }
 
+# L'agent de service Cloud Run (serverless robot) doit pouvoir tirer les images depuis
+# Artifact Registry. Aucun binding `reader` n'existait (ni projet ni repo) -> les
+# créations/màj de services échouaient en "artifactregistry.repositories.downloadArtifacts
+# denied". On accorde le reader au niveau PROJET : couvre dev+prod (même projet GCP),
+# backend+frontend, et les anciens dépôts par-env comme le dépôt partagé `my-bar-backend`.
+data "google_project" "this" {
+  project_id = var.project_id
+}
+
+resource "google_project_iam_member" "run_agent_artifact_reader" {
+  project = var.project_id
+  role    = "roles/artifactregistry.reader"
+  member  = "serviceAccount:service-${data.google_project.this.number}@serverless-robot-prod.iam.gserviceaccount.com"
+}
+
 # Le conteneur du secret mail prod (`mail-password-prod`) n'est PAS géré par Terraform :
 # il est créé une fois via gcloud (au même titre que sa valeur, jamais dans le state).
 # Le SA bootstrap n'a volontairement aucun droit Secret Manager. Prod le référence par
