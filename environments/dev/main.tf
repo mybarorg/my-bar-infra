@@ -45,6 +45,7 @@ module "cloudrun_backend" {
   project_id                          = var.project_id
   region                              = var.region
   service_name                        = "my-bar-backend-dev"
+  manage_artifact_registry            = false
   image_name                          = var.backend_image_name
   cloudsql_instance_connection_name   = module.database.instance_connection_name
   cloudsql_private_ip                 = module.database.private_ip_address

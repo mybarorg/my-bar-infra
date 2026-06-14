@@ -12,14 +12,14 @@ Procédure de déploiement de l'environnement de production MyBar.
 
 Un déploiement « tout en un » échouait historiquement sur deux cycles. Ils sont désormais résolus en **provisionnant les ressources socle dans le `bootstrap`** (appliqué via CI, avant prod) :
 
-1. **Image backend** — le dépôt Artifact Registry `my-bar-backend-prod` est créé par le **bootstrap** (et non plus par le module Cloud Run). L'image `:latest` peut donc être poussée **avant** l'apply prod. Le dépôt frontend (`my-bar-frontend`, partagé « build once, deploy everywhere ») est lui aussi dans le bootstrap.
+1. **Image backend** — le dépôt Artifact Registry **partagé `my-bar-backend`** (« build once, deploy everywhere », dev + prod) est créé par le **bootstrap** (et non plus par le module Cloud Run). L'image `:latest` peut donc être poussée **avant** l'apply prod. Le dépôt frontend (`my-bar-frontend`, même principe) est lui aussi dans le bootstrap.
 2. **Secret mail** — le conteneur `mail-password-prod` **n'est pas géré par Terraform** (le SA bootstrap n'a aucun droit Secret Manager) : il est créé une fois via `gcloud`, en même temps que sa **valeur** (Gmail App Password). Prod le référence par son `secret_id` littéral. Conteneur + version doivent exister **avant l'apply prod**.
 
 Résultat : **un seul `prod apply` via CI** suffit, sans apply ciblé ni apply local.
 
 ## Pré-requis à vérifier avant de commencer
 
-- [ ] **Bootstrap appliqué** : dépôts AR `my-bar-frontend` / `my-bar-backend-prod` présents.
+- [ ] **Bootstrap appliqué** : dépôts AR partagés `my-bar-frontend` / `my-bar-backend` présents.
 - [ ] Conteneur de secret `mail-password-prod` créé via `gcloud` (voir Phase 2).
 - [ ] SA déployeur `github-actions-deployer-prod@mybar-472412.iam.gserviceaccount.com` et apply SA `ci-terraform-prod@…` existants (créés par le bootstrap).
 - [ ] Environnement GitHub `production` configuré (sujet OIDC requis pour impersonner les SA prod) + variables `WIF_PROVIDER`, `WIF_SA_PLAN`, `WIF_SA_TERRAFORM_PROD`.
@@ -44,9 +44,9 @@ Si le bootstrap n'est pas déjà à jour avec les ressources d'amorçage (dépô
 
 ```bash
 # 1) Déclencher les CI applicatives backend + frontend (env GitHub "production") pour pousser :latest vers
-#    backend : europe-west1-docker.pkg.dev/mybar-472412/my-bar-backend-prod/my-bar-backend-prod:latest
+#    backend (partagé) : europe-west1-docker.pkg.dev/mybar-472412/my-bar-backend/my-bar-backend:latest
 #    frontend (partagé) : europe-west1-docker.pkg.dev/mybar-472412/my-bar-frontend/my-bar-frontend:latest
-gcloud artifacts docker images list europe-west1-docker.pkg.dev/mybar-472412/my-bar-backend-prod --include-tags --project=mybar-472412
+gcloud artifacts docker images list europe-west1-docker.pkg.dev/mybar-472412/my-bar-backend --include-tags --project=mybar-472412
 gcloud artifacts docker images list europe-west1-docker.pkg.dev/mybar-472412/my-bar-frontend     --include-tags --project=mybar-472412
 
 # 2) Créer le conteneur du secret mail (une seule fois) ET sa valeur (App Password Gmail).

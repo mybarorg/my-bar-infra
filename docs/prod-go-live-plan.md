@@ -50,7 +50,7 @@ Ce plan suppose le **state prod vierge** (premier déploiement). L'étape de rev
 
 Pour qu'un **unique apply prod via CI** réussisse, on supprime les deux dépendances circulaires en déplaçant leurs ressources « socle » dans le stack **`bootstrap`** (lui aussi appliqué via CI, *avant* prod) :
 
-1. **Dépôt Artifact Registry backend** (`my-bar-backend-prod`) — aujourd'hui créé dans le module `cloudrun-nest`, donc dans le même apply que le service qui consomme l'image. → déplacé dans `bootstrap`, pour pouvoir **pousser l'image avant** l'apply prod.
+1. **Dépôt Artifact Registry backend** — aujourd'hui créé par env dans le module `cloudrun-nest`, donc dans le même apply que le service qui consomme l'image. → remplacé par un **dépôt partagé `my-bar-backend`** dans `bootstrap` (« build once, deploy everywhere », dev + prod), pour pouvoir **pousser l'image avant** l'apply.
 2. **Conteneur de secret `mail-password-prod`** — aujourd'hui créé dans `environments/prod/secrets.tf`, mais le backend (même apply) lit sa version `latest`. → **sorti de Terraform** : conteneur + valeur créés via `gcloud` avant l'apply prod (le SA bootstrap n'a aucun droit Secret Manager). Prod le référence par son `secret_id` littéral.
 
 Le dépôt frontend (`my-bar-frontend`, partagé) est **déjà** dans `bootstrap` — rien à faire.
@@ -68,9 +68,10 @@ Résultat : `bootstrap apply` → push des 2 images + version mail → **un seul
 - **Module `modules/cloudrun-nest`** : rendre la création du dépôt conditionnelle pour ne pas casser `dev`.
   - Ajouter une variable `manage_artifact_registry` (bool, **default `true`**).
   - Passer `google_artifact_registry_repository.nest_repo` en `count = var.manage_artifact_registry ? 1 : 0`.
-- **`bootstrap/main.tf`** : ajouter un dépôt `google_artifact_registry_repository` `repository_id = "my-bar-backend-prod"`, format `DOCKER`, région `europe-west1` (sur le modèle de `frontend_repo`) + un output.
-- **`environments/prod/main.tf`** : passer `manage_artifact_registry = false` au module `cloudrun_backend`.
-- **`environments/dev`** : inchangé (garde `true`, son dépôt `my-bar-backend-dev` reste géré par le module).
+- **`bootstrap/main.tf`** : ajouter un dépôt partagé `google_artifact_registry_repository` `repository_id = "my-bar-backend"`, format `DOCKER`, région `europe-west1` (sur le modèle de `frontend_repo`) + un output.
+- **`environments/prod/main.tf`** et **`environments/dev/main.tf`** : passer `manage_artifact_registry = false` au module `cloudrun_backend`.
+- **`backend_image_name`** (tfvars dev + prod) → `…/my-bar-backend/my-bar-backend:latest`.
+- Les anciens dépôts par env (`my-bar-backend-dev`, `my-bar-backend-prod`) disparaissent. ⚠️ **Migration dev** : `my-bar-backend-dev` contient l'image dev **en cours d'exécution** → pousser l'image dans `my-bar-backend` **et redéployer le backend dev** (CI) AVANT l'apply dev qui détruit `my-bar-backend-dev` (sinon échec de pull au prochain cold start). Prod : pas d'image dans l'ancien dépôt, suppression sans risque.
 
 ### 3.2 Conteneur secret mail → hors Terraform (R1)
 
@@ -126,16 +127,16 @@ PR §3 reviewée et mergée sur `main`. Le plan/apply travaillent sur ce commit.
 ### Étape 1 — Apply `bootstrap` (CI)
 1. **Terraform Plan (dispatch)** → `environment = bootstrap`. Relire le Job Summary, noter le `run_id`.
 2. **Terraform Apply** → `environment = bootstrap`, `plan_run_id = <run_id>`.
-3. Vérifie la création du dépôt AR backend `my-bar-backend-prod`.
+3. Vérifie la création du dépôt AR backend partagé `my-bar-backend`.
 
 ### Étape 2 — Pousser les images applicatives
 Déclencher les CI applicatives **backend** et **frontend** (env GitHub `production`) pour builder/pousser `:latest` vers :
-- backend : `europe-west1-docker.pkg.dev/mybar-472412/my-bar-backend-prod/my-bar-backend-prod:latest`
+- backend (partagé) : `europe-west1-docker.pkg.dev/mybar-472412/my-bar-backend/my-bar-backend:latest`
 - frontend (partagé) : `europe-west1-docker.pkg.dev/mybar-472412/my-bar-frontend/my-bar-frontend:latest`
 
 Vérifier la présence des tags :
 ```bash
-gcloud artifacts docker images list europe-west1-docker.pkg.dev/mybar-472412/my-bar-backend-prod --include-tags --project=mybar-472412
+gcloud artifacts docker images list europe-west1-docker.pkg.dev/mybar-472412/my-bar-backend --include-tags --project=mybar-472412
 gcloud artifacts docker images list europe-west1-docker.pkg.dev/mybar-472412/my-bar-frontend     --include-tags --project=mybar-472412
 ```
 

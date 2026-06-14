@@ -54,10 +54,10 @@ resource "google_artifact_registry_repository" "frontend_repo" {
 # dépendance circulaire "le service Cloud Run veut l'image :latest à sa création".
 # L'image peut ainsi être poussée AVANT l'unique apply prod. Le dépôt dev reste géré
 # par le module cloudrun-nest (manage_artifact_registry = true).
-resource "google_artifact_registry_repository" "backend_prod_repo" {
+resource "google_artifact_registry_repository" "backend_repo" {
   location      = var.region
-  repository_id = "my-bar-backend-prod"
-  description   = "Docker repository for the NestJS backend (prod) — provisioned ahead of the prod apply"
+  repository_id = "my-bar-backend"
+  description   = "Shared Docker repository for the NestJS backend (build once, deploy everywhere)"
   format        = "DOCKER"
 }
 
@@ -81,7 +81,7 @@ output "frontend_artifact_registry_repository" {
   description = "Full name of the shared frontend Artifact Registry repository."
 }
 
-output "backend_prod_artifact_registry_repository" {
-  value       = google_artifact_registry_repository.backend_prod_repo.name
-  description = "Full name of the prod backend Artifact Registry repository (provisioned ahead of the prod apply)."
+output "backend_artifact_registry_repository" {
+  value       = google_artifact_registry_repository.backend_repo.name
+  description = "Full name of the shared backend Artifact Registry repository."
 }
