@@ -1,9 +1,13 @@
-resource "google_artifact_registry_repository" "nest_repo" {
-  count         = var.manage_artifact_registry ? 1 : 0
-  location      = var.region
-  repository_id = var.service_name
-  description   = "Repository for the NestJS backend"
-  format        = "DOCKER"
+# Dépôts AR par-environnement (my-bar-backend-<env>) abandonnés au profit du dépôt
+# partagé `my-bar-backend` géré par bootstrap ("build once, deploy everywhere").
+# On retire l'éventuelle ancienne instance du state SANS détruire le dépôt réel : le
+# déployeur n'a pas le droit `artifactregistry.repositories.delete`, et l'ancien repo
+# peut être nettoyé manuellement plus tard.
+removed {
+  from = google_artifact_registry_repository.nest_repo
+  lifecycle {
+    destroy = false
+  }
 }
 
 locals {

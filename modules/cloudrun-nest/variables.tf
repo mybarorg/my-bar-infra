@@ -8,9 +8,9 @@ variable "service_name" {
 }
 
 variable "manage_artifact_registry" {
-  description = "Si true, le module crée le dépôt Artifact Registry du backend. À mettre à false quand le dépôt est provisionné en amont (ex: bootstrap) pour pouvoir pousser l'image avant l'apply qui crée le service (cf. amorçage prod)."
+  description = "DÉPRÉCIÉ / no-op : le dépôt backend est désormais le dépôt partagé `my-bar-backend` géré par bootstrap. Le module ne crée plus de dépôt par-environnement (cf. bloc `removed` dans main.tf). Conservée pour ne pas casser les appels existants."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "region" {
