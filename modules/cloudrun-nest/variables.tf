@@ -136,6 +136,19 @@ variable "cloudsql_private_ip" {
   default     = ""
 }
 
+variable "use_private_db" {
+  description = <<-EOT
+    Force le mode de connexion DB (true = IP privée TCP, false = socket Unix), connu au plan.
+    À renseigner explicitement quand `cloudsql_private_ip` provient d'un attribut calculé
+    (ex. `module.database.private_ip_address`) qui peut être `(known after apply)`. Sinon le
+    booléen de bascule devient inconnu au plan et pilote des `dynamic` blocks (volumes,
+    volume_mounts) + un ternaire d'env -> erreur "inconsistent final plan" à l'apply.
+    null => bascule dérivée de `cloudsql_private_ip != ""` (rétro-compatible).
+  EOT
+  type        = bool
+  default     = null
+}
+
 variable "db_ssl_enabled" {
   description = "Active le TLS Postgres côté app (DATABASE_SSL_ENABLED). Requis en connexion IP privée directe vers une instance ENCRYPTED_ONLY. Inutile via le socket/proxy."
   type        = bool
