@@ -93,11 +93,12 @@ resource "random_password" "admin_cookie_password" {
   special = true
 }
 
-resource "google_secret_manager_secret" "mail_password" {
-  secret_id = "mail-password-prod"
-  replication {
-    auto {}
-  }
+# Conteneur du secret mail provisionné par le bootstrap (amorçage). On le référence
+# par son secret_id littéral (et non via une data source) : ainsi le `plan` prod ne
+# dépend pas de l'existence du secret. Le conteneur doit exister à l'`apply` (bootstrap
+# appliqué avant prod) ; la version (valeur) est ajoutée hors TF via gcloud.
+locals {
+  mail_password_secret_id = "mail-password-prod"
 }
 
 resource "google_secret_manager_secret_version" "db_password" {
@@ -150,7 +151,7 @@ locals {
     auth_confirm_email = google_secret_manager_secret.auth_confirm_email_secret.secret_id
     admin_session      = google_secret_manager_secret.admin_session_secret.secret_id
     admin_cookie       = google_secret_manager_secret.admin_cookie_password.secret_id
-    mail_password      = google_secret_manager_secret.mail_password.secret_id
+    mail_password      = local.mail_password_secret_id
   }
 }
 
