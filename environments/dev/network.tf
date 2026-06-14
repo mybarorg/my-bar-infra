@@ -40,3 +40,14 @@ resource "google_service_networking_connection" "private_services" {
 
   depends_on = [google_project_service.servicenetworking]
 }
+
+# Le SA déployeur (CI backend) déploie les révisions/jobs Cloud Run en Direct VPC
+# egress -> il lui faut compute.subnetworks.use sur le subnet (rôle networkUser),
+# scopé au subnet (moindre privilège).
+resource "google_compute_subnetwork_iam_member" "deployer_network_user" {
+  project    = var.project_id
+  region     = var.region
+  subnetwork = google_compute_subnetwork.dev_private.name
+  role       = "roles/compute.networkUser"
+  member     = "serviceAccount:${var.deployer_service_account_email}"
+}
