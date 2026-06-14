@@ -140,10 +140,10 @@ jobs:
     if: ${{ inputs.mode == 'apply' }}
     name: Apply ${{ inputs.tf_dir }}
     runs-on: ubuntu-latest
-    # `environment` : requis pour prod (sub OIDC environment:production -> WIF
+    # `environment` : requis pour prod (sub OIDC environment:prod -> WIF
     # principal_prod) ; pour dev/bootstrap c'est surtout un enregistrement de
     # déploiement (pas de gate en Free, SA en principalSet).
-    environment: ${{ inputs.env_key == 'prod' && 'production' || inputs.env_key }}
+    environment: ${{ inputs.env_key }}
     defaults:
       run:
         shell: bash

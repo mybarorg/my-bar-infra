@@ -47,7 +47,7 @@ variable "backend_repo" {
 variable "github_environment_prod" {
   description = "Nom de l'environnement GitHub utilisé pour les déploiements/applies prod (claim assertion.environment)."
   type        = string
-  default     = "production"
+  default     = "prod"
 }
 
 variable "github_environment_bootstrap" {
