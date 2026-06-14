@@ -90,26 +90,20 @@ resource "google_cloud_run_v2_service" "backend" {
         }
       }
 
+      # Connexion DB via le connecteur Cloud SQL (mTLS + IP privée) en auth IAM :
+      # ni host/port, ni mot de passe. L'utilisateur = le SA runtime sans le
+      # suffixe `.gserviceaccount.com` (convention Cloud SQL).
       env {
-        name  = "DATABASE_HOST"
-        value = local.use_private_db ? var.cloudsql_private_ip : "/cloudsql/${var.cloudsql_instance_connection_name}"
+        name  = "DATABASE_INSTANCE_CONNECTION_NAME"
+        value = var.cloudsql_instance_connection_name
       }
       env {
-        name  = "DATABASE_PORT"
-        value = "5432"
+        name  = "DATABASE_IAM_AUTH"
+        value = "true"
       }
       env {
         name  = "DATABASE_USERNAME"
-        value = var.db_user
-      }
-      env {
-        name = "DATABASE_PASSWORD"
-        value_source {
-          secret_key_ref {
-            secret  = var.db_password_secret_name
-            version = "latest"
-          }
-        }
+        value = trimsuffix(var.runtime_service_account_email, ".gserviceaccount.com")
       }
       env {
         name  = "DATABASE_NAME"
@@ -118,14 +112,6 @@ resource "google_cloud_run_v2_service" "backend" {
       env {
         name  = "DATABASE_TYPE"
         value = "postgres"
-      }
-      env {
-        name  = "DATABASE_SSL_ENABLED"
-        value = tostring(var.db_ssl_enabled)
-      }
-      env {
-        name  = "DATABASE_REJECT_UNAUTHORIZED"
-        value = tostring(var.db_reject_unauthorized)
       }
       env {
         name  = "REDIS_HOST"
@@ -319,16 +305,14 @@ resource "google_cloud_run_v2_service" "backend" {
     percent = 100
   }
 
-  # CI MAÎTRE DU RUNTIME : l'infra crée le service (et pose une config initiale
-  # cohérente au 1er apply), mais la CI backend possède ensuite le déploiement —
-  # image, variables d'env (dont secrets), egress VPC et routage (canary/tags).
-  # On ignore donc ces champs pour ne pas écraser ses déploiements à chaque apply.
+  # Terraform possède la CONFIG du service (env dont connecteur DB, secrets, VPC,
+  # SA, ingress). La CI backend ne possède que l'IMAGE et le ROUTAGE (canary/tags) :
+  # `gcloud run deploy --image` préserve le reste. On n'ignore donc QUE l'image, le
+  # traffic, et les champs posés par l'outil de déploiement.
   # La v2 gère les noms de révision automatiquement -> plus de 409.
   lifecycle {
     ignore_changes = [
       template[0].containers[0].image,
-      template[0].containers[0].env,
-      template[0].vpc_access,
       traffic,
       template[0].annotations,
       template[0].labels,
