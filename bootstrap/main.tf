@@ -61,16 +61,10 @@ resource "google_artifact_registry_repository" "backend_prod_repo" {
   format        = "DOCKER"
 }
 
-# Conteneur du secret mail prod provisionné en amont : le backend lit sa version
-# `latest` à la création de sa révision. Le conteneur doit donc exister (et une
-# version être ajoutée hors TF via gcloud) AVANT l'apply prod. La VALEUR reste hors
-# Terraform (jamais dans le state/tfvars).
-resource "google_secret_manager_secret" "mail_password_prod" {
-  secret_id = "mail-password-prod"
-  replication {
-    auto {}
-  }
-}
+# Le conteneur du secret mail prod (`mail-password-prod`) n'est PAS géré par Terraform :
+# il est créé une fois via gcloud (au même titre que sa valeur, jamais dans le state).
+# Le SA bootstrap n'a volontairement aucun droit Secret Manager. Prod le référence par
+# son secret_id littéral (cf. environments/prod/secrets.tf -> local.mail_password_secret_id).
 
 output "tfstate_bucket_name" {
   value       = module.cloudstorage_terraform_state.tfstate_bucket_name
@@ -90,9 +84,4 @@ output "frontend_artifact_registry_repository" {
 output "backend_prod_artifact_registry_repository" {
   value       = google_artifact_registry_repository.backend_prod_repo.name
   description = "Full name of the prod backend Artifact Registry repository (provisioned ahead of the prod apply)."
-}
-
-output "mail_password_prod_secret_id" {
-  value       = google_secret_manager_secret.mail_password_prod.secret_id
-  description = "Secret id of the prod mail password container (value added out-of-band via gcloud)."
 }
