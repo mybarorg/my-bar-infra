@@ -33,6 +33,11 @@ module "database" {
   availability_type              = "ZONAL"
   backup_enabled                 = true
   point_in_time_recovery_enabled = false
+  ipv4_enabled                   = false
+  private_network                = google_compute_network.dev_private.id
+  ssl_mode                       = "ENCRYPTED_ONLY"
+
+  depends_on = [google_service_networking_connection.private_services]
 }
 
 module "cloudrun_backend" {
@@ -42,6 +47,12 @@ module "cloudrun_backend" {
   service_name                        = "my-bar-backend-dev"
   image_name                          = var.backend_image_name
   cloudsql_instance_connection_name   = module.database.instance_connection_name
+  cloudsql_private_ip                 = module.database.private_ip_address
+  db_ssl_enabled                      = true
+  db_reject_unauthorized              = false
+  vpc_network_name                    = google_compute_network.dev_private.name
+  vpc_subnetwork_name                 = google_compute_subnetwork.dev_private.name
+  vpc_egress_setting                  = "private-ranges-only"
   db_name                             = module.database.db_name
   db_user                             = module.database.db_user
   db_password_secret_name             = google_secret_manager_secret.db_password.secret_id
@@ -129,17 +140,8 @@ resource "google_storage_bucket" "apk_builds" {
   uniform_bucket_level_access = true
 }
 
-resource "google_project_iam_member" "backend_cloudsql_client" {
-  project = var.project_id
-  role    = "roles/cloudsql.client"
-  member  = "serviceAccount:${google_service_account.backend_runtime.email}"
-}
-
-resource "google_project_iam_member" "backend_cloudsql_instance_user" {
-  project = var.project_id
-  role    = "roles/cloudsql.instanceUser"
-  member  = "serviceAccount:${google_service_account.backend_runtime.email}"
-}
+# Connexion à Cloud SQL en IP privée (TCP + mot de passe) : ni roles/cloudsql.client
+# ni roles/cloudsql.instanceUser ne sont requis (parité avec prod).
 
 resource "google_service_account_iam_member" "deployer_act_as_backend_runtime" {
   service_account_id = google_service_account.backend_runtime.name

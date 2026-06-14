@@ -209,3 +209,39 @@ variable "sentry_environment" {
   type        = string
   default     = "dev"
 }
+
+variable "dev_private_network_name" {
+  description = "Dedicated VPC network name for dev private services."
+  type        = string
+  default     = "my-bar-dev-private"
+}
+
+variable "dev_private_subnetwork_name" {
+  description = "Dedicated subnet name for dev private services and Direct VPC egress."
+  type        = string
+  default     = "my-bar-dev-private-ew1"
+}
+
+variable "dev_private_subnetwork_cidr" {
+  description = "CIDR block for the dev private subnet used by Direct VPC egress."
+  type        = string
+  default     = "10.30.0.0/26"
+}
+
+variable "dev_private_services_range_name" {
+  description = "Name of the reserved Private Service Access range used by Cloud SQL private IP."
+  type        = string
+  default     = "my-bar-dev-private-services"
+}
+
+variable "dev_private_services_cidr" {
+  description = "First address of the Private Service Access block reserved for Cloud SQL (peered with servicenetworking)."
+  type        = string
+  default     = "10.30.128.0"
+}
+
+variable "dev_private_services_prefix_length" {
+  description = "Prefix length of the Private Service Access block reserved for Cloud SQL."
+  type        = number
+  default     = 20
+}
