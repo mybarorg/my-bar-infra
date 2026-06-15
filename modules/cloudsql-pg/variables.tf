@@ -83,3 +83,9 @@ variable "iam_service_account_email" {
   description = "Email du SA runtime à enregistrer comme utilisateur IAM de la base. Vide => pas d'utilisateur IAM créé."
   default     = ""
 }
+
+variable "deploy_iam_service_account_email" {
+  type        = string
+  description = "Email du SA de déploiement (DDL/migrations, owner des tables) à enregistrer comme utilisateur IAM de la base. Vide => non créé."
+  default     = ""
+}

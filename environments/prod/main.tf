@@ -11,6 +11,14 @@ resource "google_service_account" "frontend_runtime" {
   display_name = "My Bar Frontend Runtime"
 }
 
+# SA de déploiement DB : identité qui joue les migrations (DDL) via le job Cloud Run
+# et devient OWNER des tables. Distinct du SA runtime pour appliquer le moindre
+# privilège (runtime = DML seul, cf. GRANT joués par ce SA dans le job de migration).
+resource "google_service_account" "backend_deploy" {
+  account_id   = "my-bar-deploy-prod"
+  display_name = "My Bar Backend Deploy (DB migrations)"
+}
+
 module "cloudrun_react" {
   source                        = "../../modules/cloudrun-react"
   project_id                    = var.project_id
@@ -33,23 +41,24 @@ module "cloudrun_react" {
 }
 
 module "database" {
-  source                         = "../../modules/cloudsql-pg"
-  project_id                     = var.project_id
-  region                         = var.region
-  instance_name                  = "my-bar-db-instance-prod"
-  tier                           = var.db_tier
-  db_name                        = var.db_name
-  db_user                        = var.db_user
-  db_password                    = random_password.db_password.result
-  deletion_protection            = true
-  availability_type              = "ZONAL"
-  backup_enabled                 = true
-  point_in_time_recovery_enabled = true
-  ipv4_enabled                   = false
-  private_network                = google_compute_network.prod_private.id
-  ssl_mode                       = "ENCRYPTED_ONLY"
-  iam_database_authentication    = true
-  iam_service_account_email      = google_service_account.backend_runtime.email
+  source                           = "../../modules/cloudsql-pg"
+  project_id                       = var.project_id
+  region                           = var.region
+  instance_name                    = "my-bar-db-instance-prod"
+  tier                             = var.db_tier
+  db_name                          = var.db_name
+  db_user                          = var.db_user
+  db_password                      = random_password.db_password.result
+  deletion_protection              = true
+  availability_type                = "ZONAL"
+  backup_enabled                   = true
+  point_in_time_recovery_enabled   = true
+  ipv4_enabled                     = false
+  private_network                  = google_compute_network.prod_private.id
+  ssl_mode                         = "ENCRYPTED_ONLY"
+  iam_database_authentication      = true
+  iam_service_account_email        = google_service_account.backend_runtime.email
+  deploy_iam_service_account_email = google_service_account.backend_deploy.email
 
   depends_on = [
     google_project_service.required,
@@ -196,6 +205,28 @@ resource "google_project_iam_member" "backend_cloudsql_instance_user" {
   project = var.project_id
   role    = "roles/cloudsql.instanceUser"
   member  = "serviceAccount:${google_service_account.backend_runtime.email}"
+}
+
+# Mêmes droits de connexion IAM pour le SA de déploiement (le job de migration s'y
+# connecte via le connecteur Cloud SQL en auth IAM pour jouer le DDL).
+resource "google_project_iam_member" "deploy_cloudsql_client" {
+  project = var.project_id
+  role    = "roles/cloudsql.client"
+  member  = "serviceAccount:${google_service_account.backend_deploy.email}"
+}
+
+resource "google_project_iam_member" "deploy_cloudsql_instance_user" {
+  project = var.project_id
+  role    = "roles/cloudsql.instanceUser"
+  member  = "serviceAccount:${google_service_account.backend_deploy.email}"
+}
+
+# Le déployeur CI lance le job de migration AVEC --service-account=<SA deploy> :
+# il doit pouvoir actAs sur ce SA (sinon refus au deploy du job Cloud Run).
+resource "google_service_account_iam_member" "deployer_act_as_backend_deploy" {
+  service_account_id = google_service_account.backend_deploy.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${var.deployer_service_account_email}"
 }
 
 resource "google_service_account_iam_member" "deployer_act_as_backend_runtime" {
