@@ -53,3 +53,14 @@ resource "google_sql_user" "iam_sa" {
   instance = google_sql_database_instance.instance.name
   type     = "CLOUD_IAM_SERVICE_ACCOUNT"
 }
+
+# Utilisateur IAM du SA de déploiement : c'est lui qui joue les migrations (DDL) et
+# devient OWNER des tables. Le SA runtime (iam_sa ci-dessus) ne reçoit ensuite que du
+# DML (SELECT/INSERT/UPDATE/DELETE) via GRANT joué par ce owner dans le job de migration.
+# Séparation des privilèges : le runtime ne peut pas modifier le schéma.
+resource "google_sql_user" "iam_deploy" {
+  count    = var.deploy_iam_service_account_email != "" ? 1 : 0
+  name     = trimsuffix(var.deploy_iam_service_account_email, ".gserviceaccount.com")
+  instance = google_sql_database_instance.instance.name
+  type     = "CLOUD_IAM_SERVICE_ACCOUNT"
+}
