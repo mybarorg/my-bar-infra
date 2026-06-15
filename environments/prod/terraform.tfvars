@@ -29,6 +29,7 @@ allow_public_attachments_read       = false
 backend_invoker_members             = []
 deployer_service_account_email      = "github-actions-deployer-prod@mybar-472412.iam.gserviceaccount.com"
 apply_service_account_email         = "ci-terraform-prod@mybar-472412.iam.gserviceaccount.com"
+clouddeploy_exec_sa_email           = "clouddeploy-exec-prod@mybar-472412.iam.gserviceaccount.com"
 alert_notification_channels         = ["projects/mybar-472412/notificationChannels/8476921069726084385", "projects/mybar-472412/notificationChannels/14724270028576859973"]
 
 
