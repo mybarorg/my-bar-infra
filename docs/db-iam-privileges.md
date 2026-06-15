@@ -36,9 +36,28 @@ GRANT CREATE, USAGE ON SCHEMA public TO "my-bar-deploy-<env>@mybar-472412.iam";
 -- Le runtime peut traverser le schéma (le DML lui est accordé ensuite par le job de migration).
 GRANT USAGE ON SCHEMA public TO "my-bar-backend-<env>@mybar-472412.iam";
 
--- Reprise des tables déjà créées par l'ancien migrateur (le SA runtime) : elles doivent
--- passer sous l'ownership du SA deploy, sinon il ne peut ni les ALTER (migrations) ni les GRANT.
--- Donne à mybar_user l'appartenance aux deux rôles pour pouvoir faire le REASSIGN.
+-- Le SA deploy devient MEMBRE du rôle runtime → il peut ALTER/DROP/GRANT les tables
+-- déjà créées par le runtime (l'ancien migrateur) lors des prochaines migrations.
+-- Non circulaire : le SA deploy est neuf, le runtime n'est pas membre de deploy.
+GRANT "my-bar-backend-<env>@mybar-472412.iam" TO "my-bar-deploy-<env>@mybar-472412.iam";
+```
+
+> **Pas de `REASSIGN` ici** : les tables existantes restent owned par le runtime (qui y a
+> donc déjà accès), les nouvelles seront owned par le SA deploy (qui accorde alors le DML au
+> runtime). L'appartenance ci-dessus suffit à ce que le SA deploy gère les deux.
+>
+> ⚠️ Ne **pas** faire `GRANT … TO "mybar_user"` : le runtime IAM est **déjà membre** de
+> `mybar_user`, donc l'inverse créerait une appartenance circulaire (erreur `is a member of`).
+
+### Variante « ownership propre » (optionnelle)
+
+Pour que **toutes** les tables (existantes comprises) soient owned par le SA deploy, il faut
+d'abord retirer l'appartenance circulaire, puis transférer. ⚠️ Pendant le transfert le runtime
+perd l'ownership : enchaîner immédiatement le déploiement (qui réaccorde le DML), ou faire un
+backup avant en prod.
+
+```sql
+REVOKE "mybar_user" FROM "my-bar-backend-<env>@mybar-472412.iam";
 GRANT "my-bar-backend-<env>@mybar-472412.iam",
       "my-bar-deploy-<env>@mybar-472412.iam" TO "mybar_user";
 REASSIGN OWNED BY "my-bar-backend-<env>@mybar-472412.iam"
@@ -62,6 +81,27 @@ psql "host=127.0.0.1 user=mybar_user dbname=mybar_db"
 
 > En **dev**, alternative plus simple si la base peut être vidée : lancer le workflow
 > `seed` avec `reset=true` (recrée le schéma) **après** le bootstrap ci-dessus.
+
+## Seed / reset (workflows `seed` et `seed-prod`)
+
+Mêmes règles de privilèges : le **DDL** passe par le SA deploy, le **DML** par le runtime. Le
+workflow de seed est donc en **deux étapes** :
+
+| Étape | Quand | Identité | Commande |
+| --- | --- | --- | --- |
+| **Reset** (wipe) | si `reset=true` | `my-bar-deploy-<env>` | `db:reset:ddl:prod` (DROP/recreate `public` + USAGE runtime + migrations + grants) |
+| **Seed** (données) | toujours | `my-bar-backend-<env>` | `seed:run:prod` (INSERT + lecture GCS + secret admin) |
+
+- Le reset recrée `public` **owned par le SA deploy** → après un reset, l'ownership est « propre »
+  (tables owned par deploy, runtime en DML seul). `db-reset.ts` ré-accorde `USAGE` au runtime
+  (le schéma recréé perd ses ACL), puis `db:grant:prod` rejoue le DML.
+- Le seed reste sous le runtime car le seeder d'attachements **lit le bucket GCS**, accès porté
+  par le SA runtime (pas le deploy).
+
+> **Prérequis du reset** : le SA deploy doit pouvoir `DROP SCHEMA public` → être owner du schéma
+> **ou** membre du rôle owner. C'est garanti par `GRANT "my-bar-backend-<env>@…" TO
+> "my-bar-deploy-<env>@…"` (bootstrap) tant que le runtime possède `public` ; après le premier
+> reset, c'est le SA deploy qui possède `public` (cas le plus simple).
 
 ## Vérifier
 
