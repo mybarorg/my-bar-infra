@@ -9,6 +9,8 @@ locals {
     "logging.googleapis.com",
     "redis.googleapis.com",
     "servicenetworking.googleapis.com",
+    "clouddeploy.googleapis.com",
+    "cloudbuild.googleapis.com",
   ])
 }
 

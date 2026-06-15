@@ -32,6 +32,7 @@ backend_invoker_members             = []
 
 deployer_service_account_email = "github-actions-deployer@mybar-472412.iam.gserviceaccount.com"
 apply_service_account_email    = "ci-terraform-dev@mybar-472412.iam.gserviceaccount.com"
+clouddeploy_exec_sa_email      = "clouddeploy-exec-dev@mybar-472412.iam.gserviceaccount.com"
 
 # Mail (Mailhog in dev)
 mail_host          = "smtp.gmail.com"
