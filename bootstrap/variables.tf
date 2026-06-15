@@ -95,6 +95,7 @@ variable "terraform_bootstrap_sa_roles" {
     "roles/artifactregistry.admin",
     "roles/cloudkms.admin",
     "roles/storage.admin",
+    "roles/clouddeploy.admin", # gérer le delivery pipeline + targets Cloud Deploy
   ]
 }
 
