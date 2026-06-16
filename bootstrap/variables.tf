@@ -95,7 +95,12 @@ variable "terraform_bootstrap_sa_roles" {
     "roles/artifactregistry.admin",
     "roles/cloudkms.admin",
     "roles/storage.admin",
-    "roles/clouddeploy.admin", # gérer le delivery pipeline + targets Cloud Deploy
+    "roles/clouddeploy.admin",        # gérer le delivery pipeline + targets Cloud Deploy
+    "roles/pubsub.admin",             # topic clouddeploy-resources + push subscription + IAM topic
+    "roles/cloudfunctions.admin",     # Cloud Function v2 (le pont)
+    "roles/run.admin",                # service Cloud Run sous-jacent (gen2) + run.invoker
+    "roles/secretmanager.admin",      # conteneur du secret de la clé GitHub App + IAM
+    "roles/cloudbuild.builds.editor", # build de la source de la fonction (Cloud Build)
   ]
 }
 

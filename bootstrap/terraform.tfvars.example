@@ -1,3 +1,9 @@
 project_id         = "mybar-472412"
 region             = "europe-west1"
 terraform_sa_email = "github-actions-deployer@<project-id>.iam.gserviceaccount.com"
+
+# Pont Cloud Deploy -> GitHub Release (clouddeploy-github-bridge.tf)
+# GitHub App "mybar-release-bot" : App ID (page de l'App) et Installation ID
+# (URL d'installation .../installations/<id>, ou via l'API /app/installations).
+github_app_id              = "0000000"
+github_app_installation_id = "00000000"
