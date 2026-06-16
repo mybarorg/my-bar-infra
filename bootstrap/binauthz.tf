@@ -12,7 +12,16 @@
 # une fois confirmé que les images promues sont bien attestées.
 #
 # Périmètre : la policy est un singleton projet, mais Cloud Run n'évalue QUE les services
-# qui activent l'annotation -> seul `my-bar-backend-prod` est concerné (dev/frontend non).
+# qui activent l'annotation -> `my-bar-backend-prod` ET `my-bar-frontend-prod` sont concernés
+# (services dev non annotés).
+#
+# ATTESTOR PARTAGÉ backend + frontend : un seul attestor (`my-bar-backend-build`, nom
+# historique) garde les deux services prod. C'est imposé par la sémantique de
+# `require_attestations_by` (ET logique : une image doit porter une attestation de TOUS les
+# attestors listés). Un attestor par service casserait l'autre (l'image backend n'aurait pas
+# d'attestation « frontend » et serait refusée, et inversement). Les deux build.yml signent
+# donc avec la MÊME clé KMS. Les ressources ne sont pas renommées (clé en prevent_destroy +
+# clé publique figée ; un renommage forcerait une recréation invalidant les attestations).
 # =============================================================================
 
 resource "google_project_service" "binauthz" {
