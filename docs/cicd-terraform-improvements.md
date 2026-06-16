@@ -178,3 +178,62 @@ Over-grants **hors-code** → tous retirés le 2026-06-13 (objectif `terraform_e
 - **Prod runtime SAs** (`my-bar-backend-prod`, `my-bar-frontend-prod`) : n'existent pas
   encore (environnement prod non appliqué).
 - Comptes humains en `roles/owner` / `editor` : hors périmètre CI/CD, mais à auditer.
+
+---
+
+## 9. Migration CI/CD → Digger (OpenTaco) — flux par commentaire de PR
+
+Refonte du parcours plan/apply pour supprimer la friction du dispatch en 2 temps
+(re-plan manuel, choix d'env, copie du `run_id`). Adoption de **Digger** (OSS, MIT,
+rebrandé OpenTaco le 2025-11-07) en **mode backendless** (aucun orchestrateur).
+
+**Flux cible** : PR → plan auto (commentaire) → **approbation de PR** (le gate) →
+commentaire `digger apply` → apply du plan → merge. Plus de `run_id`, plus de choix
+d'env manuel, plus de `dorny/paths-filter` (détection native via `digger.yml`).
+
+### Décisions
+- **Gate sur GitHub Free** : `apply_requirements: [approved]` (cf.
+  `libs/apply_requirements/apply_requirements.go` → `GetApprovals` via l'API GitHub),
+  **indépendant** de la branch protection (indispo en privé Free). + `undiverged`
+  (remplace la détection "stale plan"). Le gate humain = l'approbation de PR.
+- **Séparation des SA préservée** par événement : `pull_request` (plan auto sur code
+  non relu) → `WIF_SA_PLAN` read-only ; `issue_comment` (`digger apply`) → SA write.
+  Concession : un `digger plan` *en commentaire* utilise le SA write.
+- **SA write unique** (`WIF_SA_TERRAFORM_DEV`, repo-wide) pour dev **et** prod : même
+  projet GCP, rôles identiques (`terraform_env_sa_roles`). Digger ne gère qu'un SA par
+  job en GCP (les rôles par-projet ne sont natifs qu'en AWS). Conséquence assumée :
+  l'apply prod n'utilise plus le SA scopé `environment:prod` ; la protection prod
+  repose sur l'approbation obligatoire. **`wif.tf` inchangé.**
+- **bootstrap hors Digger** : exige le SA privilégié `ci-terraform-bootstrap` (rôles
+  WIF/KMS/IAM absents du SA d'apply) → reste sur le dispatch dédié
+  (`terraform-plan-dispatch.yml` / `terraform-apply.yml` / `terraform-env.yml`).
+
+### Fichiers
+- `digger.yml` (racine) : projets `dev`/`prod`, `include_patterns: ["../../modules/**"]`,
+  `apply_requirements: [approved, undiverged]`, init `-lockfile=readonly`.
+- `.github/workflows/digger.yml` : backendless (`GITHUB_CONTEXT`, `LOCK_PROVIDER: gcp`,
+  bucket `mybar-472412-digger`), SA résolu par `github.event_name`, `diggerhq/digger@v0.6.146`.
+- `.github/workflows/tf-checks.yml` : gate statique bloquant (fmt + validate + Trivy),
+  **sans auth GCP** (remplace les étapes statiques de l'ex-`terraform-plan.yml`).
+- `bootstrap/digger.tf` : bucket GCS dédié (CMEK state, lifecycle 7j) + `objectAdmin`
+  pour `ci-tf-plan` (le SA write a déjà `storage.admin` projet).
+- **Supprimé** : `.github/workflows/terraform-plan.yml` (plan dev/prod repris par Digger).
+
+### Transition (respecte « apply uniquement via la CI »)
+1. Merger cette PR (CI legacy encore en place jusqu'au merge).
+2. Appliquer **bootstrap** via le dispatch actuel → crée le bucket `mybar-472412-digger`
+   + IAM (prérequis Digger). Chicken-and-egg résolu par l'ancien système.
+3. Valider Digger de bout en bout sur une PR dev (plan → approbation → `digger apply`).
+
+> **GitHub Free privé : pas de branch protection / rulesets** (fonctionnalité Team).
+> Le gate ne s'appuie donc PAS dessus : `apply_requirements: [approved]` est vérifié
+> par Digger via l'API GitHub (`GetApprovals`) → pas d'apply sans approbation, même
+> sans branch protection. Limites assumées sur Free : on ne peut pas bloquer le *merge*
+> d'une PR non approuvée (sans effet : merge ≠ apply, `apply_after_merge` reste false),
+> ni rendre `tf-checks`/Trivy *bloquant* (il reste consultatif — l'approbateur tranche).
+> Pour rendre Trivy réellement bloquant sur Free : le déplacer en step du workflow de
+> plan Digger (un HIGH fait échouer le plan → rien à appliquer).
+
+### Reste / hors scope
+- OpenTofu (Digger compatible), drift detection (`schedule:` → `digger plan`), Infracost.
+- Trimmer les inputs `dev`/`prod` des workflows de dispatch (désormais bootstrap-only).

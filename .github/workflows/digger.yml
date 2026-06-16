@@ -1,0 +1,77 @@
+name: Digger
+
+# =============================================================================
+# Orchestration Terraform pilotée par les commentaires de PR (Digger / OpenTaco),
+# en mode BACKENDLESS : aucun orchestrateur, l'action lit GITHUB_CONTEXT et stocke
+# locks + artefacts de plan dans GCS (bucket mybar-472412-digger, cf.
+# bootstrap/digger.tf). Config des projets : digger.yml (racine).
+#
+# Flux : PR -> plan auto (commentaire) -> APPROBATION (gate apply_requirements:
+# approved) -> commentaire `digger apply` -> apply du plan -> merge.
+#
+# Séparation des SA (préservée) :
+#   - pull_request  (plan auto sur du code de PR non relu) -> WIF_SA_PLAN (read-only)
+#   - issue_comment (`digger apply`, déclenché par un mainteneur)  -> SA write
+# Le SA write est unique (WIF_SA_TERRAFORM_DEV, repo-wide) : dev et prod sont dans
+# le même projet GCP avec des rôles identiques. bootstrap n'est pas géré par Digger.
+# =============================================================================
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, closed]
+  issue_comment:
+    types: [created]
+
+concurrency:
+  # Un seul run Digger à la fois par PR (le lock PR-level GCS protège l'inter-PR).
+  group: digger-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write # unlock / auto-merge éventuel
+  actions: write # persistance de plan
+  id-token: write # OIDC / Workload Identity Federation
+  pull-requests: write # commentaires de plan/apply
+  issues: read # distinguer PR vs issue
+  statuses: write # statut combiné de la PR
+
+jobs:
+  digger:
+    name: Digger
+    # PR : toujours. Commentaire : seulement sur une PR et s'il contient "digger".
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'issue_comment' &&
+       github.event.issue.pull_request != null &&
+       contains(github.event.comment.body, 'digger'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Résolution du SA (plan read-only vs apply write)
+        id: sa
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "email=${{ vars.WIF_SA_PLAN }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "email=${{ vars.WIF_SA_TERRAFORM_DEV }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Google Auth (WIF, sans clé)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ steps.sa.outputs.email }}
+
+      - name: Digger
+        uses: diggerhq/digger@v0.6.146
+        with:
+          # Auth déjà faite ci-dessus (ADC) -> Digger ne refait pas l'auth Google.
+          setup-google-cloud: false
+          setup-terraform: true
+        env:
+          LOCK_PROVIDER: gcp
+          GOOGLE_STORAGE_LOCK_BUCKET: mybar-472412-digger
+          GOOGLE_STORAGE_PLAN_ARTEFACT_BUCKET: mybar-472412-digger
+          GITHUB_CONTEXT: ${{ toJson(github) }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,34 @@
+# =============================================================================
+# Digger (OpenTaco) — orchestration Terraform pilotée par les commentaires de PR.
+#
+# Mode BACKENDLESS : pas d'orchestrateur. L'action GitHub lit GITHUB_CONTEXT et
+# stocke locks PR-level + artefacts de plan dans GCS (cf. .github/workflows/
+# digger.yml et bootstrap/digger.tf).
+#
+# bootstrap N'EST PAS géré ici : il exige le SA privilégié ci-terraform-bootstrap
+# (rôles WIF/KMS/IAM absents du SA d'apply Digger) -> il reste sur le dispatch
+# dédié (terraform-plan-dispatch.yml / terraform-apply.yml).
+#
+# include_patterns : relatifs au `dir` du projet -> "../../modules/**" re-planifie
+# dev ET prod quand un module partagé change (remplace dorny/paths-filter).
+#
+# apply_requirements (cf. libs/apply_requirements) :
+#   - approved   : >= 1 approbation de PR (par qqn d'autre que l'auteur), vérifiée
+#                  via l'API GitHub -> le GATE humain, indépendant de la branch
+#                  protection (indispo en GitHub Free privé).
+#   - undiverged : la branche de PR ne doit pas être en retard sur main -> évite
+#                  d'appliquer un plan périmé (remplace la détection "stale plan").
+# =============================================================================
+
+pr_locks: true
+
+projects:
+  - name: dev
+    dir: environments/dev
+    include_patterns: ["../../modules/**"]
+    apply_requirements: [approved, undiverged]
+
+  - name: prod
+    dir: environments/prod
+    include_patterns: ["../../modules/**"]
+    apply_requirements: [approved, undiverged]
