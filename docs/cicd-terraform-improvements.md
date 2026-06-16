@@ -220,10 +220,10 @@ d'env manuel, plus de `dorny/paths-filter` (détection native via `digger.yml`).
 - **Supprimé** : `.github/workflows/terraform-plan.yml` (plan dev/prod repris par Digger).
 
 ### Transition (respecte « apply uniquement via la CI »)
-1. Merger cette PR (CI legacy encore en place jusqu'au merge).
-2. Appliquer **bootstrap** via le dispatch actuel → crée le bucket `mybar-472412-digger`
-   + IAM (prérequis Digger). Chicken-and-egg résolu par l'ancien système.
-3. Valider Digger de bout en bout sur une PR dev (plan → approbation → `digger apply`).
+1. [x] Merger la PR de migration (CI legacy en place jusqu'au merge).
+2. [x] Appliquer **bootstrap** via le dispatch → bucket `mybar-472412-digger` + IAM créés.
+3. [ ] Valider Digger de bout en bout sur une PR dev (plan → approbation → `digger apply`)
+   — cf. § 10 « Tests ».
 
 > **GitHub Free privé : pas de branch protection / rulesets** (fonctionnalité Team).
 > Le gate ne s'appuie donc PAS dessus : `apply_requirements: [approved]` est vérifié
@@ -237,3 +237,51 @@ d'env manuel, plus de `dorny/paths-filter` (détection native via `digger.yml`).
 ### Reste / hors scope
 - OpenTofu (Digger compatible), drift detection (`schedule:` → `digger plan`), Infracost.
 - Trimmer les inputs `dev`/`prod` des workflows de dispatch (désormais bootstrap-only).
+
+---
+
+## 10. Fonctionnement courant & tests
+
+### Flux
+
+```
+PR ouverte / push sur PR
+  ├─ tf-checks.yml        : fmt + validate + Trivy (sans auth GCP, consultatif)
+  └─ digger.yml (plan)    : auth WIF_SA_PLAN (read-only) → plan dev/prod → commentaire
+        │
+        ▼ un humain relit le plan et APPROUVE la PR
+        │
+  commentaire `digger apply`
+  └─ digger.yml (apply)   : auth WIF_SA_TERRAFORM_DEV (write)
+                            gate apply_requirements [approved, undiverged]
+                            → apply → merge
+
+bootstrap : HORS Digger → terraform-plan-dispatch.yml + terraform-apply.yml (SA bootstrap)
+```
+
+| Workflow | Déclencheur | SA | Rôle |
+|---|---|---|---|
+| `tf-checks.yml` | PR (paths tf) | aucun | fmt + validate + Trivy (consultatif) |
+| `digger.yml` (plan) | `pull_request` | `WIF_SA_PLAN` (read-only) | plan auto dev/prod → commentaire |
+| `digger.yml` (apply) | commentaire `digger apply` | `WIF_SA_TERRAFORM_DEV` (write) | apply après approbation |
+| `terraform-*dispatch/apply` | manuel | `WIF_SA_TERRAFORM_BOOTSTRAP` | bootstrap uniquement |
+
+### Tests
+
+1. **Plan auto + séparation read-only** : PR modifiant `environments/dev/` → Digger poste
+   un plan `dev`. Logs du run *Digger* → step *Google Auth* : SA = `ci-tf-plan@…`.
+2. **Gate d'approbation** : commenter `digger apply` **sans** approbation → refus
+   (*« a minimum of one approval is required »*). Approuver (par un autre que l'auteur) →
+   re-commenter `digger apply` → s'exécute sous `ci-terraform-dev@…`.
+3. **Modules partagés** : PR touchant `modules/**` → Digger planifie **dev ET prod**
+   (`include_patterns: ["../../modules/**"]`).
+4. **Lock PR-level** : `digger apply` sur 2 PR du même projet en parallèle → la 2e bloquée
+   (objet de lock dans `mybar-472412-digger`).
+5. **Bootstrap** : `terraform-plan-dispatch.yml` + `terraform-apply.yml` (env `bootstrap`)
+   fonctionnent toujours.
+
+### Vigilance au 1er run
+- Plan échoue faute de code → ajouter `actions/checkout@v4` en 1er step de `digger.yml`
+  (l'action est censée se checkout seule, à confirmer).
+- `undiverged` : branche en retard sur `main` → rebase/merge `main` dans la PR avant apply.
+- Trivy reste **consultatif** (non bloquant en Free) — l'approbateur tranche.

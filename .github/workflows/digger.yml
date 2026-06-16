@@ -57,21 +57,41 @@ jobs:
             echo "email=${{ vars.WIF_SA_TERRAFORM_DEV }}" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Google Auth (WIF, sans clé)
-        uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
-          service_account: ${{ steps.sa.outputs.email }}
-
       - name: Digger
         uses: diggerhq/digger@v0.6.146
         with:
-          # Auth déjà faite ci-dessus (ADC) -> Digger ne refait pas l'auth Google.
-          setup-google-cloud: false
+          # Auth Google gérée par l'action elle-même (WIF, sans clé). À NE PAS sortir dans
+          # une étape externe : la composite fait un `actions/checkout` interne, donc le
+          # fichier gha-creds-*.json d'une auth externe ne survit pas jusqu'au CLI ->
+          # panic "GOOGLE_APPLICATION_CREDENTIALS ... no such file or directory". Ici les
+          # credentials sont créés PUIS consommés dans la même composite, juste avant le CLI.
+          # Le SA est résolu dynamiquement (plan read-only vs apply write) ci-dessus.
+          setup-google-cloud: true
+          google-workload-identity-provider: ${{ vars.WIF_PROVIDER }}
+          google-service-account: ${{ steps.sa.outputs.email }}
           setup-terraform: true
+          # L'input terraform-version de l'action vaut v1.5.5 par défaut -> incapable de
+          # lire un state écrit par TF >= 1.9 (validations de `variable` stockées comme
+          # checkable objects kind "var") -> "Error loading state: unsupported checkable
+          # object kind var". Les workflows dispatch (qui écrivent le state) utilisent
+          # setup-terraform@v3 sans version = latest ; on aligne Digger dessus.
+          terraform-version: latest
+          # CLI-only : sans orchestrateur, le policy checker + le reporting basculent
+          # en no-op. Sinon Digger interroge cloud.digger.dev SANS token -> 403 fatal
+          # ("Could not find bearer token"). Les apply_requirements (approved/undiverged)
+          # restent évalués par le CLI via l'API GitHub ; le lock GCS est indépendant.
+          no-backend: true
+          # Locks PR-level + artefacts de plan dans GCS. À passer par INPUT, pas par env :
+          # le step interne de l'action redéfinit GOOGLE_STORAGE_LOCK_BUCKET /
+          # GOOGLE_STORAGE_PLAN_ARTEFACT_BUCKET depuis ces inputs et ÉCRASE tout env
+          # homonyme du workflow -> un bucket fourni en env arrive vide au binaire
+          # (lock impossible, exit 2). upload-plan-destination=gcp persiste le tfplan
+          # pour que `digger apply` (post-approbation) le retrouve (sinon mock storage).
+          google-lock-bucket: mybar-472412-digger
+          upload-plan-destination: gcp
+          upload-plan-destination-gcp-bucket: mybar-472412-digger
         env:
+          # LOCK_PROVIDER / GITHUB_* ne sont PAS redéfinis par l'action -> passent bien.
           LOCK_PROVIDER: gcp
-          GOOGLE_STORAGE_LOCK_BUCKET: mybar-472412-digger
-          GOOGLE_STORAGE_PLAN_ARTEFACT_BUCKET: mybar-472412-digger
           GITHUB_CONTEXT: ${{ toJson(github) }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
