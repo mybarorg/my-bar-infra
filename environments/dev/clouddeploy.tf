@@ -28,3 +28,11 @@ resource "google_service_account_iam_member" "clouddeploy_exec_act_as_deploy" {
   role               = "roles/iam.serviceAccountUser"
   member             = "serviceAccount:${var.clouddeploy_exec_sa_email}"
 }
+
+# Pipeline frontend : Cloud Deploy déploie le service front sous l'identité runtime
+# frontend (google_service_account.frontend_runtime) -> actAs requis pour l'exec SA.
+resource "google_service_account_iam_member" "clouddeploy_exec_act_as_frontend_runtime" {
+  service_account_id = google_service_account.frontend_runtime.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${var.clouddeploy_exec_sa_email}"
+}
