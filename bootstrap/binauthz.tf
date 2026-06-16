@@ -32,8 +32,9 @@ resource "google_project_service" "containeranalysis" {
 # inscrite en littéral ci-dessous, donc jamais lue par Terraform. Cf. local.attestor_pem.)
 resource "google_project_iam_member" "bootstrap_binauthz" {
   for_each = toset([
-    "roles/containeranalysis.notes.editor",  # créer la note d'attestation
-    "roles/binaryauthorization.policyAdmin", # gérer la policy + l'attestor
+    "roles/containeranalysis.admin",            # créer la note + gérer son IAM (notes.setIamPolicy)
+    "roles/binaryauthorization.policyAdmin",    # gérer la policy projet
+    "roles/binaryauthorization.attestorsAdmin", # créer/gérer l'attestor (policyAdmin ne le couvre pas)
   ])
   project = var.project_id
   role    = each.value
@@ -155,6 +156,9 @@ resource "google_container_analysis_note_iam_member" "build_attacher" {
   note    = google_container_analysis_note.attestor.name
   role    = "roles/containeranalysis.notes.attacher"
   member  = "serviceAccount:${var.deployer_sa_email}"
+
+  # Le SA d'apply a besoin de notes.setIamPolicy (containeranalysis.admin) pour ce binding.
+  depends_on = [google_project_iam_member.bootstrap_binauthz]
 }
 
 resource "google_project_iam_member" "build_attestor_viewer" {
