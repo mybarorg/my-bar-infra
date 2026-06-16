@@ -130,9 +130,17 @@ jobs:
           name: tfplan-${{ inputs.env_key }}
           # Le lockfile est désormais committé (checkout) -> plus besoin de
           # l'embarquer ; plan et apply utilisent le même commit, donc le même.
+          #
+          # .build/ : artefacts produits par data.archive_file (ex. zip source de la
+          # Cloud Function du pont, cf. bootstrap/clouddeploy-github-bridge.tf). Une
+          # data source N'EST PAS réévaluée à l'apply d'un plan sauvegardé, et le job
+          # d'apply tourne sur un AUTRE runner -> sans ça, google_storage_bucket_object
+          # échoue ("zip: no such file"). On fait voyager le zip avec le plan. Vide
+          # pour dev/prod (aucun .build) -> ignoré.
           path: |
             ${{ inputs.tf_dir }}/tfplan
             ${{ inputs.tf_dir }}/tfplan.exitcode
+            ${{ inputs.tf_dir }}/.build/
           retention-days: 5
           if-no-files-found: error
 

@@ -113,6 +113,20 @@ resource "google_storage_bucket_object" "bridge_source" {
   source = data.archive_file.bridge.output_path
 }
 
+# Le build de la fonction (Cloud Build, gen2) s'exécute sous le SA de build par
+# défaut = le SA Compute par défaut. Avec la policy d'org
+# `iam.automaticIamGrantsForDefaultServiceAccounts` active, ce SA ne reçoit AUCUN
+# rôle automatiquement -> le build échoue ("missing permission on the build service
+# account"). On lui accorde explicitement le rôle builder (build + push Artifact
+# Registry + logs + lecture de la source GCS).
+resource "google_project_iam_member" "gcf_build_builder" {
+  project = var.project_id
+  role    = "roles/cloudbuild.builds.builder"
+  member  = "serviceAccount:${data.google_project.this.number}-compute@developer.gserviceaccount.com"
+
+  depends_on = [google_project_service.bridge]
+}
+
 # --- Cloud Function v2 (le pont) ---------------------------------------------
 resource "google_cloudfunctions2_function" "bridge" {
   name     = "clouddeploy-github-bridge"
@@ -156,7 +170,10 @@ resource "google_cloudfunctions2_function" "bridge" {
     }
   }
 
-  depends_on = [google_project_service.bridge]
+  depends_on = [
+    google_project_service.bridge,
+    google_project_iam_member.gcf_build_builder,
+  ]
 }
 
 # La subscription (OIDC) doit pouvoir invoquer le service Cloud Run sous-jacent (gen2).
