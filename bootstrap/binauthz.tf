@@ -27,6 +27,24 @@ resource "google_project_service" "containeranalysis" {
   disable_on_destroy = false
 }
 
+# --- Droits du SA d'apply (bootstrap) pour les types de ressources binauthz ---
+# Resource DÉDIÉ (et non un ajout au for_each terraform_bootstrap_sa_roles) : Terraform
+# le voit comme « à créer » et défère donc la lecture de la data source (clé publique) à
+# l'APPLY, après la création du binding. Sans ça, la data source est lue au PLAN et
+# échoue (403) avant que le rôle ne soit accordé -> le binding n'est jamais posé.
+# Propagation IAM : si le 1er apply renvoie un 403 sur la data source juste après la
+# création du binding, un 2e apply passe (le binding persiste).
+resource "google_project_iam_member" "bootstrap_binauthz" {
+  for_each = toset([
+    "roles/cloudkms.publicKeyViewer",        # lire la clé publique de l'attestor
+    "roles/containeranalysis.notes.editor",  # créer la note d'attestation
+    "roles/binaryauthorization.policyAdmin", # gérer la policy + l'attestor
+  ])
+  project = var.project_id
+  role    = each.value
+  member  = "serviceAccount:${google_service_account.ci_terraform_bootstrap.email}"
+}
+
 # --- Clé KMS asymétrique de signature des attestations ---
 # (cloudkms.googleapis.com est déjà activé par le module cloudstorage-infra.)
 resource "google_kms_key_ring" "binauthz" {
@@ -49,11 +67,14 @@ resource "google_kms_crypto_key" "attestor" {
   }
 }
 
-# Clé publique de la version 1 (lue après création -> depends_on).
+# Clé publique de la version 1 (lue après création + droits du SA d'apply -> depends_on).
 data "google_kms_crypto_key_version" "attestor" {
   crypto_key = google_kms_crypto_key.attestor.id
   version    = 1
-  depends_on = [google_kms_crypto_key.attestor]
+  depends_on = [
+    google_kms_crypto_key.attestor,
+    google_project_iam_member.bootstrap_binauthz, # cloudkms.publicKeyViewer
+  ]
 }
 
 # --- Note Container Analysis + attestor ---
@@ -67,7 +88,10 @@ resource "google_container_analysis_note" "attestor" {
     }
   }
 
-  depends_on = [google_project_service.containeranalysis]
+  depends_on = [
+    google_project_service.containeranalysis,
+    google_project_iam_member.bootstrap_binauthz, # containeranalysis.notes.editor
+  ]
 }
 
 resource "google_binary_authorization_attestor" "build" {
@@ -87,7 +111,10 @@ resource "google_binary_authorization_attestor" "build" {
     }
   }
 
-  depends_on = [google_project_service.binauthz]
+  depends_on = [
+    google_project_service.binauthz,
+    google_project_iam_member.bootstrap_binauthz, # binaryauthorization.policyAdmin
+  ]
 }
 
 # --- Policy projet (singleton) : REQUIRE_ATTESTATION, DRYRUN d'abord ---
@@ -105,7 +132,10 @@ resource "google_binary_authorization_policy" "policy" {
     ]
   }
 
-  depends_on = [google_project_service.binauthz]
+  depends_on = [
+    google_project_service.binauthz,
+    google_project_iam_member.bootstrap_binauthz, # binaryauthorization.policyAdmin
+  ]
 }
 
 # --- IAM : la CI build (SA déployeur dev = identité de build.yml) crée les attestations ---
