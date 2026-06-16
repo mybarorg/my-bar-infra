@@ -27,16 +27,11 @@ resource "google_project_service" "containeranalysis" {
   disable_on_destroy = false
 }
 
-# --- Droits du SA d'apply (bootstrap) pour les types de ressources binauthz ---
-# Resource DÉDIÉ (et non un ajout au for_each terraform_bootstrap_sa_roles) : Terraform
-# le voit comme « à créer » et défère donc la lecture de la data source (clé publique) à
-# l'APPLY, après la création du binding. Sans ça, la data source est lue au PLAN et
-# échoue (403) avant que le rôle ne soit accordé -> le binding n'est jamais posé.
-# Propagation IAM : si le 1er apply renvoie un 403 sur la data source juste après la
-# création du binding, un 2e apply passe (le binding persiste).
+# --- Droits du SA d'apply (bootstrap) pour créer les ressources binauthz ---
+# (Pas de droit `cloudkms.publicKeyViewer` requis : la clé publique de l'attestor est
+# inscrite en littéral ci-dessous, donc jamais lue par Terraform. Cf. local.attestor_pem.)
 resource "google_project_iam_member" "bootstrap_binauthz" {
   for_each = toset([
-    "roles/cloudkms.publicKeyViewer",        # lire la clé publique de l'attestor
     "roles/containeranalysis.notes.editor",  # créer la note d'attestation
     "roles/binaryauthorization.policyAdmin", # gérer la policy + l'attestor
   ])
@@ -67,14 +62,21 @@ resource "google_kms_crypto_key" "attestor" {
   }
 }
 
-# Clé publique de la version 1 (lue après création + droits du SA d'apply -> depends_on).
-data "google_kms_crypto_key_version" "attestor" {
-  crypto_key = google_kms_crypto_key.attestor.id
-  version    = 1
-  depends_on = [
-    google_kms_crypto_key.attestor,
-    google_project_iam_member.bootstrap_binauthz, # cloudkms.publicKeyViewer
-  ]
+# Clé publique de la version 1 de la clé KMS, inscrite en LITTÉRAL.
+# Raison : le `terraform plan` tourne sous le SA read-only `ci-tf-plan` (WIF_SA_PLAN),
+# qui n'a pas (et ne doit pas avoir) `cloudkms.cryptoKeyVersions.viewPublicKey`. Une data
+# source `google_kms_crypto_key_version` est lue AU PLAN -> 403 systématique et circulaire.
+# La clé publique n'est pas un secret ; on la fige ici (clé en prevent_destroy, non rotée).
+# Régénérer si la clé change :
+#   gcloud kms keys versions get-public-key 1 --key=my-bar-backend-attestor \
+#     --keyring=binauthz-keyring --location=europe-west1 --project=mybar-472412
+locals {
+  attestor_pem = <<EOT
+-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE650Or64sN3t0Jh5skiBShn5ezhGn
+WTnn3KxRarVyOn5XtYD1xOmRh81GmpSTjlJYrh7MTMkY6bFloqDeGMP8Hg==
+-----END PUBLIC KEY-----
+EOT
 }
 
 # --- Note Container Analysis + attestor ---
@@ -102,9 +104,11 @@ resource "google_binary_authorization_attestor" "build" {
     note_reference = google_container_analysis_note.attestor.name
 
     public_keys {
-      id = data.google_kms_crypto_key_version.attestor.id
+      # id = nom de ressource de la key version (ce que `gcloud ... sign-and-create
+      # --keyversion` utilise) -> l'attestation matche cette clé publique.
+      id = "${google_kms_crypto_key.attestor.id}/cryptoKeyVersions/1"
       pkix_public_key {
-        public_key_pem = data.google_kms_crypto_key_version.attestor.public_key[0].pem
+        public_key_pem = local.attestor_pem
         # EC_SIGN_P256_SHA256 (KMS) == ECDSA_P256_SHA256 (enum Binary Authorization).
         signature_algorithm = "ECDSA_P256_SHA256"
       }
