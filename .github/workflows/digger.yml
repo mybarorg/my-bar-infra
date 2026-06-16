@@ -69,6 +69,11 @@ jobs:
           # Auth déjà faite ci-dessus (ADC) -> Digger ne refait pas l'auth Google.
           setup-google-cloud: false
           setup-terraform: true
+          # CLI-only : sans orchestrateur, le policy checker + le reporting basculent
+          # en no-op. Sinon Digger interroge cloud.digger.dev SANS token -> 403 fatal
+          # ("Could not find bearer token"). Les apply_requirements (approved/undiverged)
+          # restent évalués par le CLI via l'API GitHub ; le lock GCS est indépendant.
+          no-backend: true
         env:
           LOCK_PROVIDER: gcp
           GOOGLE_STORAGE_LOCK_BUCKET: mybar-472412-digger
