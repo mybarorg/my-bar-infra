@@ -75,9 +75,17 @@ jobs:
           # ("Could not find bearer token"). Les apply_requirements (approved/undiverged)
           # restent évalués par le CLI via l'API GitHub ; le lock GCS est indépendant.
           no-backend: true
+          # Locks PR-level + artefacts de plan dans GCS. À passer par INPUT, pas par env :
+          # le step interne de l'action redéfinit GOOGLE_STORAGE_LOCK_BUCKET /
+          # GOOGLE_STORAGE_PLAN_ARTEFACT_BUCKET depuis ces inputs et ÉCRASE tout env
+          # homonyme du workflow -> un bucket fourni en env arrive vide au binaire
+          # (lock impossible, exit 2). upload-plan-destination=gcp persiste le tfplan
+          # pour que `digger apply` (post-approbation) le retrouve (sinon mock storage).
+          google-lock-bucket: mybar-472412-digger
+          upload-plan-destination: gcp
+          upload-plan-destination-gcp-bucket: mybar-472412-digger
         env:
+          # LOCK_PROVIDER / GITHUB_* ne sont PAS redéfinis par l'action -> passent bien.
           LOCK_PROVIDER: gcp
-          GOOGLE_STORAGE_LOCK_BUCKET: mybar-472412-digger
-          GOOGLE_STORAGE_PLAN_ARTEFACT_BUCKET: mybar-472412-digger
           GITHUB_CONTEXT: ${{ toJson(github) }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
