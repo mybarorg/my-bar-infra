@@ -25,15 +25,6 @@ variable "cloudsql_instance_connection_name" {
   type = string
 }
 
-variable "db_user" {
-  type = string
-}
-
-variable "db_password_secret_name" {
-  description = "Secret Manager secret id for DB password."
-  type        = string
-}
-
 variable "db_name" {
   type = string
 }
@@ -147,18 +138,6 @@ variable "use_private_db" {
   EOT
   type        = bool
   default     = null
-}
-
-variable "db_ssl_enabled" {
-  description = "Active le TLS Postgres côté app (DATABASE_SSL_ENABLED). Requis en connexion IP privée directe vers une instance ENCRYPTED_ONLY. Inutile via le socket/proxy."
-  type        = bool
-  default     = false
-}
-
-variable "db_reject_unauthorized" {
-  description = "Si true, l'app vérifie le certificat serveur Postgres. À laisser false en IP privée (l'hôte est une IP => verify-full impossible), équivalent au mode sslmode=require."
-  type        = bool
-  default     = false
 }
 
 variable "vpc_network_name" {
