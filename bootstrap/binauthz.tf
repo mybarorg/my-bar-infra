@@ -105,9 +105,10 @@ resource "google_binary_authorization_attestor" "build" {
     note_reference = google_container_analysis_note.attestor.name
 
     public_keys {
-      # id = nom de ressource de la key version (ce que `gcloud ... sign-and-create
-      # --keyversion` utilise) -> l'attestation matche cette clé publique.
-      id = "${google_kms_crypto_key.attestor.id}/cryptoKeyVersions/1"
+      # id = URL exacte de la key version telle que `gcloud ... sign-and-create --keyversion`
+      # la référence dans l'attestation (préfixe //cloudkms.googleapis.com/v1/). Doit matcher
+      # au caractère près, sinon l'attestation n'est pas reconnue par l'attestor.
+      id = "//cloudkms.googleapis.com/v1/${google_kms_crypto_key.attestor.id}/cryptoKeyVersions/1"
       pkix_public_key {
         public_key_pem = local.attestor_pem
         # EC_SIGN_P256_SHA256 (KMS) == ECDSA_P256_SHA256 (enum Binary Authorization).
@@ -164,6 +165,14 @@ resource "google_container_analysis_note_iam_member" "build_attacher" {
 resource "google_project_iam_member" "build_attestor_viewer" {
   project = var.project_id
   role    = "roles/binaryauthorization.attestorsViewer"
+  member  = "serviceAccount:${var.deployer_sa_email}"
+}
+
+# Créer l'occurrence d'attestation : sign-and-create appelle containeranalysis.occurrences.create
+# au niveau projet (notes.attacher seul, sur la note, ne suffit pas).
+resource "google_project_iam_member" "build_occurrences_editor" {
+  project = var.project_id
+  role    = "roles/containeranalysis.occurrences.editor"
   member  = "serviceAccount:${var.deployer_sa_email}"
 }
 
