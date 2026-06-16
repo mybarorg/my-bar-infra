@@ -107,6 +107,19 @@ resource "google_service_account_iam_member" "operator_act_as_exec_prod" {
   member             = each.value
 }
 
+# --- CI : accès au bucket de staging source de `releases create --source=.` ---
+# Avec `--source`, gcloud uploade le tarball du repo (skaffold.yaml + deploy/*.yaml)
+# dans le bucket de staging par défaut de Cloud Deploy `<hash>_clouddeploy`
+# (auto-créé par gcloud, hors Terraform). Le deployer SA n'y avait aucun droit
+# (storage.buckets.get refusé -> échec de la 1re release créée par la CI).
+# On accorde donc le rôle SCOPÉ AU BUCKET (buckets.get + objects.* sur ce seul
+# bucket, pas de droit storage projet). Le nom est stable par projet+région.
+resource "google_storage_bucket_iam_member" "deployer_source_staging" {
+  bucket = "a2ebe1db2a794a0cb324734c570b0fb5_clouddeploy"
+  role   = "roles/storage.admin"
+  member = "serviceAccount:${var.deployer_sa_email}"
+}
+
 # =============================================================================
 # Outputs — emails à reporter dans les tfvars des environnements
 # (variable clouddeploy_exec_sa_email de chaque env)
