@@ -21,6 +21,26 @@ variable "enable_owasp" {
   default     = true
 }
 
+variable "owasp_sqli_sensitivity" {
+  description = "Niveau de sensibilité de la règle préconfigurée SQLi (sqli-v33-stable). 0 = désactivée, 1 = paranoia min (moins de faux positifs), 4 = max (défaut GCP). Baissé à 1 suite aux faux positifs observés sur l'API."
+  type        = number
+  default     = 1
+  validation {
+    condition     = var.owasp_sqli_sensitivity >= 0 && var.owasp_sqli_sensitivity <= 4
+    error_message = "owasp_sqli_sensitivity doit être compris entre 0 et 4."
+  }
+}
+
+variable "owasp_xss_sensitivity" {
+  description = "Niveau de sensibilité de la règle préconfigurée XSS (xss-v33-stable). 0-4. Laissé à 4 (aucun faux positif observé)."
+  type        = number
+  default     = 4
+  validation {
+    condition     = var.owasp_xss_sensitivity >= 0 && var.owasp_xss_sensitivity <= 4
+    error_message = "owasp_xss_sensitivity doit être compris entre 0 et 4."
+  }
+}
+
 variable "custom_rules" {
   description = <<-EOT
     Règles spécifiques à l'environnement (rate limiting, allow/deny par chemin ou IP).

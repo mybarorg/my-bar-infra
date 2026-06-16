@@ -64,7 +64,7 @@ resource "google_compute_security_policy" "this" {
       preview     = var.waf_preview
       match {
         expr {
-          expression = "evaluatePreconfiguredExpr('sqli-v33-stable')"
+          expression = "evaluatePreconfiguredWaf('sqli-v33-stable', {'sensitivity': ${var.owasp_sqli_sensitivity}})"
         }
       }
     }
@@ -80,7 +80,7 @@ resource "google_compute_security_policy" "this" {
       preview     = var.waf_preview
       match {
         expr {
-          expression = "evaluatePreconfiguredExpr('xss-v33-stable')"
+          expression = "evaluatePreconfiguredWaf('xss-v33-stable', {'sensitivity': ${var.owasp_xss_sensitivity}})"
         }
       }
     }
