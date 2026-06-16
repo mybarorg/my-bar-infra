@@ -57,17 +57,18 @@ jobs:
             echo "email=${{ vars.WIF_SA_TERRAFORM_DEV }}" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Google Auth (WIF, sans clé)
-        uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
-          service_account: ${{ steps.sa.outputs.email }}
-
       - name: Digger
         uses: diggerhq/digger@v0.6.146
         with:
-          # Auth déjà faite ci-dessus (ADC) -> Digger ne refait pas l'auth Google.
-          setup-google-cloud: false
+          # Auth Google gérée par l'action elle-même (WIF, sans clé). À NE PAS sortir dans
+          # une étape externe : la composite fait un `actions/checkout` interne, donc le
+          # fichier gha-creds-*.json d'une auth externe ne survit pas jusqu'au CLI ->
+          # panic "GOOGLE_APPLICATION_CREDENTIALS ... no such file or directory". Ici les
+          # credentials sont créés PUIS consommés dans la même composite, juste avant le CLI.
+          # Le SA est résolu dynamiquement (plan read-only vs apply write) ci-dessus.
+          setup-google-cloud: true
+          google-workload-identity-provider: ${{ vars.WIF_PROVIDER }}
+          google-service-account: ${{ steps.sa.outputs.email }}
           setup-terraform: true
           # CLI-only : sans orchestrateur, le policy checker + le reporting basculent
           # en no-op. Sinon Digger interroge cloud.digger.dev SANS token -> 403 fatal
