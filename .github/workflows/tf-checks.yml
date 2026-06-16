@@ -1,0 +1,69 @@
+name: Terraform Checks
+
+# =============================================================================
+# Gate qualité/sécurité bloquant sur PR (fmt + validate + Trivy), SANS auth GCP :
+# aucune lecture de state ni de ressources -> rapide et sûr sur du code non relu.
+# Le `terraform plan` est désormais produit par Digger (cf. digger.yml) ; ce
+# workflow ne fait que les vérifications statiques.
+# =============================================================================
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "bootstrap/**"
+      - "environments/**"
+      - "modules/**"
+
+concurrency:
+  group: tf-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks ${{ matrix.dir }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        dir: [bootstrap, environments/dev, environments/prod]
+      fail-fast: false
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ matrix.dir }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Terraform Format Check
+        run: terraform fmt -check -recursive
+
+      - name: Terraform Init (sans backend)
+        # -backend=false : pas d'accès au state GCS (donc pas d'auth) ; installe
+        # juste les providers pour permettre `validate`. -lockfile=readonly :
+        # builds reproductibles à partir du .terraform.lock.hcl committé.
+        run: terraform init -input=false -backend=false -lockfile=readonly
+
+      - name: Terraform Validate
+        run: terraform validate
+
+      - name: Terraform Security Scan (Trivy)
+        # tfsec est déprécié (fusionné dans Trivy). Scan IaC des misconfigs ;
+        # gate bloquant sur HIGH/CRITICAL (ajustable via `severity`).
+        # scan-ref est relatif à la racine du repo (pas au working-directory).
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: config
+          scan-ref: ${{ matrix.dir }}
+          severity: HIGH,CRITICAL
+          exit-code: "1"
