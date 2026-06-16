@@ -13,11 +13,13 @@
 # dev ET prod quand un module partagé change (remplace dorny/paths-filter).
 #
 # apply_requirements (cf. libs/apply_requirements) :
-#   - approved   : >= 1 approbation de PR (par qqn d'autre que l'auteur), vérifiée
-#                  via l'API GitHub -> le GATE humain, indépendant de la branch
-#                  protection (indispo en GitHub Free privé).
 #   - undiverged : la branche de PR ne doit pas être en retard sur main -> évite
 #                  d'appliquer un plan périmé (remplace la détection "stale plan").
+#
+# NOTE : `approved` (>= 1 review d'un AUTRE que l'auteur) a été retiré -> dépôt à
+# mainteneur unique : GitHub interdit d'approuver sa propre PR, donc ce gate serait
+# infranchissable en solo. À réintroduire (`[approved, undiverged]`) dès qu'un second
+# relecteur est disponible, pour restaurer le garde-fou humain avant un apply d'infra.
 # =============================================================================
 
 pr_locks: true
@@ -27,13 +29,13 @@ projects:
     dir: environments/dev
     workflow: plan-nolock
     include_patterns: ["../../modules/**"]
-    apply_requirements: [approved, undiverged]
+    apply_requirements: [undiverged]
 
   - name: prod
     dir: environments/prod
     workflow: plan-nolock
     include_patterns: ["../../modules/**"]
-    apply_requirements: [approved, undiverged]
+    apply_requirements: [undiverged]
 
 # =============================================================================
 # Workflows
