@@ -27,6 +27,20 @@ resource "google_project_service" "containeranalysis" {
   disable_on_destroy = false
 }
 
+# --- Droits du SA d'apply (bootstrap) pour créer les ressources binauthz ---
+# (Pas de droit `cloudkms.publicKeyViewer` requis : la clé publique de l'attestor est
+# inscrite en littéral ci-dessous, donc jamais lue par Terraform. Cf. local.attestor_pem.)
+resource "google_project_iam_member" "bootstrap_binauthz" {
+  for_each = toset([
+    "roles/containeranalysis.admin",            # créer la note + gérer son IAM (notes.setIamPolicy)
+    "roles/binaryauthorization.policyAdmin",    # gérer la policy projet
+    "roles/binaryauthorization.attestorsAdmin", # créer/gérer l'attestor (policyAdmin ne le couvre pas)
+  ])
+  project = var.project_id
+  role    = each.value
+  member  = "serviceAccount:${google_service_account.ci_terraform_bootstrap.email}"
+}
+
 # --- Clé KMS asymétrique de signature des attestations ---
 # (cloudkms.googleapis.com est déjà activé par le module cloudstorage-infra.)
 resource "google_kms_key_ring" "binauthz" {
@@ -49,11 +63,21 @@ resource "google_kms_crypto_key" "attestor" {
   }
 }
 
-# Clé publique de la version 1 (lue après création -> depends_on).
-data "google_kms_crypto_key_version" "attestor" {
-  crypto_key = google_kms_crypto_key.attestor.id
-  version    = 1
-  depends_on = [google_kms_crypto_key.attestor]
+# Clé publique de la version 1 de la clé KMS, inscrite en LITTÉRAL.
+# Raison : le `terraform plan` tourne sous le SA read-only `ci-tf-plan` (WIF_SA_PLAN),
+# qui n'a pas (et ne doit pas avoir) `cloudkms.cryptoKeyVersions.viewPublicKey`. Une data
+# source `google_kms_crypto_key_version` est lue AU PLAN -> 403 systématique et circulaire.
+# La clé publique n'est pas un secret ; on la fige ici (clé en prevent_destroy, non rotée).
+# Régénérer si la clé change :
+#   gcloud kms keys versions get-public-key 1 --key=my-bar-backend-attestor \
+#     --keyring=binauthz-keyring --location=europe-west1 --project=mybar-472412
+locals {
+  attestor_pem = <<EOT
+-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE650Or64sN3t0Jh5skiBShn5ezhGn
+WTnn3KxRarVyOn5XtYD1xOmRh81GmpSTjlJYrh7MTMkY6bFloqDeGMP8Hg==
+-----END PUBLIC KEY-----
+EOT
 }
 
 # --- Note Container Analysis + attestor ---
@@ -67,7 +91,10 @@ resource "google_container_analysis_note" "attestor" {
     }
   }
 
-  depends_on = [google_project_service.containeranalysis]
+  depends_on = [
+    google_project_service.containeranalysis,
+    google_project_iam_member.bootstrap_binauthz, # containeranalysis.notes.editor
+  ]
 }
 
 resource "google_binary_authorization_attestor" "build" {
@@ -78,16 +105,21 @@ resource "google_binary_authorization_attestor" "build" {
     note_reference = google_container_analysis_note.attestor.name
 
     public_keys {
-      id = data.google_kms_crypto_key_version.attestor.id
+      # id = nom de ressource de la key version (ce que `gcloud ... sign-and-create
+      # --keyversion` utilise) -> l'attestation matche cette clé publique.
+      id = "${google_kms_crypto_key.attestor.id}/cryptoKeyVersions/1"
       pkix_public_key {
-        public_key_pem = data.google_kms_crypto_key_version.attestor.public_key[0].pem
+        public_key_pem = local.attestor_pem
         # EC_SIGN_P256_SHA256 (KMS) == ECDSA_P256_SHA256 (enum Binary Authorization).
         signature_algorithm = "ECDSA_P256_SHA256"
       }
     }
   }
 
-  depends_on = [google_project_service.binauthz]
+  depends_on = [
+    google_project_service.binauthz,
+    google_project_iam_member.bootstrap_binauthz, # binaryauthorization.policyAdmin
+  ]
 }
 
 # --- Policy projet (singleton) : REQUIRE_ATTESTATION, DRYRUN d'abord ---
@@ -105,7 +137,10 @@ resource "google_binary_authorization_policy" "policy" {
     ]
   }
 
-  depends_on = [google_project_service.binauthz]
+  depends_on = [
+    google_project_service.binauthz,
+    google_project_iam_member.bootstrap_binauthz, # binaryauthorization.policyAdmin
+  ]
 }
 
 # --- IAM : la CI build (SA déployeur dev = identité de build.yml) crée les attestations ---
@@ -121,6 +156,9 @@ resource "google_container_analysis_note_iam_member" "build_attacher" {
   note    = google_container_analysis_note.attestor.name
   role    = "roles/containeranalysis.notes.attacher"
   member  = "serviceAccount:${var.deployer_sa_email}"
+
+  # Le SA d'apply a besoin de notes.setIamPolicy (containeranalysis.admin) pour ce binding.
+  depends_on = [google_project_iam_member.bootstrap_binauthz]
 }
 
 resource "google_project_iam_member" "build_attestor_viewer" {
