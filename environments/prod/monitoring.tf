@@ -246,7 +246,8 @@ resource "google_monitoring_dashboard" "prod" {
           xyChart = {
             dataSets = [
               {
-                plotType = "LINE"
+                plotType   = "LINE"
+                targetAxis = "Y1"
                 timeSeriesQuery = {
                   timeSeriesFilter = {
                     filter = local.uptime_filters.frontend
@@ -258,7 +259,8 @@ resource "google_monitoring_dashboard" "prod" {
                 }
               },
               {
-                plotType = "LINE"
+                plotType   = "LINE"
+                targetAxis = "Y1"
                 timeSeriesQuery = {
                   timeSeriesFilter = {
                     filter = local.uptime_filters.api
@@ -276,7 +278,8 @@ resource "google_monitoring_dashboard" "prod" {
           title = "Cloud Run backend — requêtes/s par code"
           xyChart = {
             dataSets = [{
-              plotType = "STACKED_AREA"
+              plotType   = "STACKED_AREA"
+              targetAxis = "Y1"
               timeSeriesQuery = {
                 timeSeriesFilter = {
                   filter = local.monitoring_filters.run_count
@@ -295,7 +298,8 @@ resource "google_monitoring_dashboard" "prod" {
           title = "Cloud Run backend — latence p95 (ms)"
           xyChart = {
             dataSets = [{
-              plotType = "LINE"
+              plotType   = "LINE"
+              targetAxis = "Y1"
               timeSeriesQuery = {
                 timeSeriesFilter = {
                   filter = local.monitoring_filters.run_latency
@@ -312,7 +316,8 @@ resource "google_monitoring_dashboard" "prod" {
           title = "Cloud SQL — CPU utilisé"
           xyChart = {
             dataSets = [{
-              plotType = "LINE"
+              plotType   = "LINE"
+              targetAxis = "Y1"
               timeSeriesQuery = {
                 timeSeriesFilter = {
                   filter = local.monitoring_filters.sql_cpu
@@ -329,7 +334,8 @@ resource "google_monitoring_dashboard" "prod" {
           title = "Cloud SQL — Mémoire utilisée"
           xyChart = {
             dataSets = [{
-              plotType = "LINE"
+              plotType   = "LINE"
+              targetAxis = "Y1"
               timeSeriesQuery = {
                 timeSeriesFilter = {
                   filter = local.monitoring_filters.sql_memory
@@ -346,7 +352,8 @@ resource "google_monitoring_dashboard" "prod" {
           title = "Cloud SQL — Disque utilisé"
           xyChart = {
             dataSets = [{
-              plotType = "LINE"
+              plotType   = "LINE"
+              targetAxis = "Y1"
               timeSeriesQuery = {
                 timeSeriesFilter = {
                   filter = local.monitoring_filters.sql_disk
@@ -363,7 +370,8 @@ resource "google_monitoring_dashboard" "prod" {
           title = "Redis — Mémoire utilisée (ratio)"
           xyChart = {
             dataSets = [{
-              plotType = "LINE"
+              plotType   = "LINE"
+              targetAxis = "Y1"
               timeSeriesQuery = {
                 timeSeriesFilter = {
                   filter = local.monitoring_filters.redis_mem
@@ -380,7 +388,8 @@ resource "google_monitoring_dashboard" "prod" {
           title = "Load Balancer — requêtes/s par code"
           xyChart = {
             dataSets = [{
-              plotType = "STACKED_AREA"
+              plotType   = "STACKED_AREA"
+              targetAxis = "Y1"
               timeSeriesQuery = {
                 timeSeriesFilter = {
                   filter = local.monitoring_filters.lb_count
@@ -399,7 +408,8 @@ resource "google_monitoring_dashboard" "prod" {
           title = "Load Balancer — latence p95 (ms)"
           xyChart = {
             dataSets = [{
-              plotType = "LINE"
+              plotType   = "LINE"
+              targetAxis = "Y1"
               timeSeriesQuery = {
                 timeSeriesFilter = {
                   filter = local.monitoring_filters.lb_latency
