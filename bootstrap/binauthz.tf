@@ -131,8 +131,11 @@ resource "google_binary_authorization_policy" "policy" {
   global_policy_evaluation_mode = "ENABLE"
 
   default_admission_rule {
-    evaluation_mode  = "REQUIRE_ATTESTATION"
-    enforcement_mode = "DRYRUN_AUDIT_LOG_ONLY" # PR-4 : ENFORCED_BLOCK_AND_AUDIT_LOG
+    evaluation_mode = "REQUIRE_ATTESTATION"
+    # ENFORCED : un déploiement Cloud Run prod (annoté binary-authorization=default) dont
+    # l'image n'est pas attestée par l'attestor est REFUSÉ à l'admission (et audité).
+    # Validé en DRYRUN d'abord ; la révision prod courante tourne déjà sur une image attestée.
+    enforcement_mode = "ENFORCED_BLOCK_AND_AUDIT_LOG"
     require_attestations_by = [
       google_binary_authorization_attestor.build.name,
     ]
