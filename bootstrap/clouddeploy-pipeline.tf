@@ -8,11 +8,10 @@
 #     chaque rollout -> migrations DB avant la bascule, y compris à la promotion prod ;
 #   - prod : `require_approval = true` -> gate humain (rôles operator/approver, phase 0).
 #
-# Stratégie STANDARD (100% à la nouvelle révision) pour l'instant. Le canary natif
-# Cloud Deploy est une amélioration ultérieure (phase 7).
-#
-# La version de Skaffold est épinglée au release-create (CI, phase 5) :
-#   gcloud deploy releases create ... --skaffold-version=2.13  (compat apiVersion v4beta11)
+# Stratégies (phase 7) :
+#   - dev  : STANDARD (100%) + predeploy migrate-db + verify (révision Ready).
+#   - prod : CANARY 10% -> 100% + predeploy migrate-db + verify à chaque phase.
+# Les jobs verify exigent l'usage VERIFY dans execution_configs (cf. targets).
 # =============================================================================
 
 resource "google_clouddeploy_target" "dev" {
@@ -25,7 +24,7 @@ resource "google_clouddeploy_target" "dev" {
   }
 
   execution_configs {
-    usages          = ["RENDER", "DEPLOY", "PREDEPLOY", "POSTDEPLOY"]
+    usages          = ["RENDER", "DEPLOY", "PREDEPLOY", "POSTDEPLOY", "VERIFY"]
     service_account = google_service_account.clouddeploy_exec_dev.email
   }
 
@@ -44,7 +43,7 @@ resource "google_clouddeploy_target" "prod" {
   }
 
   execution_configs {
-    usages          = ["RENDER", "DEPLOY", "PREDEPLOY", "POSTDEPLOY"]
+    usages          = ["RENDER", "DEPLOY", "PREDEPLOY", "POSTDEPLOY", "VERIFY"]
     service_account = google_service_account.clouddeploy_exec_prod.email
   }
 
@@ -64,10 +63,12 @@ resource "google_clouddeploy_delivery_pipeline" "backend" {
       target_id = google_clouddeploy_target.dev.name
       profiles  = ["dev"]
       strategy {
+        # dev : bascule directe 100% (itération rapide) + migrations + verify post-rollout.
         standard {
           predeploy {
             actions = ["migrate-db"]
           }
+          verify = true # exécute la stanza `verify` de skaffold.yaml (révision Ready)
         }
       }
     }
@@ -76,9 +77,22 @@ resource "google_clouddeploy_delivery_pipeline" "backend" {
       target_id = google_clouddeploy_target.prod.name
       profiles  = ["prod"]
       strategy {
-        standard {
-          predeploy {
-            actions = ["migrate-db"]
+        # prod : déploiement canary 10% -> 100%. migrate-db en predeploy (une fois, avant la
+        # phase 10%) ; verify à chaque phase. Cloud Run gère le split de trafic (le module
+        # cloudrun-nest a `ignore_changes = [traffic]` -> pas de conflit Terraform).
+        # ⚠️ impose des migrations rétro-compatibles (l'ancienne révision sert 90% du trafic).
+        canary {
+          runtime_config {
+            cloud_run {
+              automatic_traffic_control = true
+            }
+          }
+          canary_deployment {
+            percentages = [10]
+            verify      = true
+            predeploy {
+              actions = ["migrate-db"]
+            }
           }
         }
       }
