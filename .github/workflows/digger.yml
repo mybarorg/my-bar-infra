@@ -70,6 +70,12 @@ jobs:
           google-workload-identity-provider: ${{ vars.WIF_PROVIDER }}
           google-service-account: ${{ steps.sa.outputs.email }}
           setup-terraform: true
+          # L'input terraform-version de l'action vaut v1.5.5 par défaut -> incapable de
+          # lire un state écrit par TF >= 1.9 (validations de `variable` stockées comme
+          # checkable objects kind "var") -> "Error loading state: unsupported checkable
+          # object kind var". Les workflows dispatch (qui écrivent le state) utilisent
+          # setup-terraform@v3 sans version = latest ; on aligne Digger dessus.
+          terraform-version: latest
           # CLI-only : sans orchestrateur, le policy checker + le reporting basculent
           # en no-op. Sinon Digger interroge cloud.digger.dev SANS token -> 403 fatal
           # ("Could not find bearer token"). Les apply_requirements (approved/undiverged)
