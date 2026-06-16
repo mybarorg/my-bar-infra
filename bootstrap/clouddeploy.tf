@@ -20,6 +20,9 @@ variable "clouddeploy_exec_sa_roles" {
     "roles/logging.logWriter",
     "roles/artifactregistry.reader",
     "roles/storage.objectAdmin", # bucket de staging <region>.deploy-artifacts.<project>.appspot.com (auto-créé)
+    # Le hook predeploy migrate-db résout le digest via `gcloud deploy releases describe`
+    # -> l'exec SA a besoin de clouddeploy.releases.get (lecture seule du pipeline/releases).
+    "roles/clouddeploy.viewer",
   ]
 }
 
