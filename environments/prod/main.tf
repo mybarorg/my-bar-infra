@@ -78,11 +78,7 @@ module "cloudrun_backend" {
   # Bascule connue au plan : private_ip_address est `(known after apply)` quand l'instance
   # est modifiée dans le même run -> évite "inconsistent final plan" sur les volumes/env.
   use_private_db                      = true
-  db_ssl_enabled                      = true
-  db_reject_unauthorized              = false
   db_name                             = module.database.db_name
-  db_user                             = module.database.db_user
-  db_password_secret_name             = google_secret_manager_secret.db_password.secret_id
   redis_host                          = google_redis_instance.backend_cache.host
   redis_port                          = tostring(google_redis_instance.backend_cache.port)
   redis_password_secret_name          = google_secret_manager_secret.redis_password.secret_id
@@ -170,7 +166,7 @@ module "lb_iap" {
   api_domain             = var.api_domain
   vpn_cidr_ranges        = var.vpn_cidr_ranges
   waf_preview            = var.waf_preview
-  log_sample_rate        = 0.1
+  log_sample_rate        = 1.0
 
   depends_on = [google_project_service.required]
 }
