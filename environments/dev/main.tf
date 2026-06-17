@@ -104,6 +104,7 @@ module "cloudrun_backend" {
   mail_client_port          = var.mail_client_port
   qr_code_method            = var.qr_code_method
   app_url                   = var.app_url
+  front_url                 = "https://${var.frontend_domain}"
   app_debug                 = var.app_debug
   sentry_dsn                = var.sentry_dsn
   sentry_environment        = var.sentry_environment

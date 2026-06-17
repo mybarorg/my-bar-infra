@@ -294,6 +294,10 @@ resource "google_cloud_run_v2_service" "backend" {
         value = var.app_url
       }
       env {
+        name  = "FRONT_URL"
+        value = var.front_url
+      }
+      env {
         name  = "APP_DEBUG"
         value = tostring(var.app_debug)
       }

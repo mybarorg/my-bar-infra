@@ -281,6 +281,11 @@ variable "app_url" {
   type        = string
 }
 
+variable "front_url" {
+  description = "Url du frontend (utilisée par le backend pour générer les liens)"
+  type        = string
+}
+
 variable "app_debug" {
   description = "variable d'environnement d'activation du debugging"
   type        = bool
